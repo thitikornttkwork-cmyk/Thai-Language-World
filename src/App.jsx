@@ -474,6 +474,13 @@ const consonants = [
   ['อ','o ang','อ่าง','middle','silent','basin'],['ฮ','ho nok-huk','นกฮูก','low','h','owl']
 ]
 
+const cultureExpressions = [
+  ['ไหว้','wai','to wai / pay respect'],
+  ['ขอบคุณ','khop khun','thank you'],
+  ['ขอโทษ','kho thot','sorry / excuse me'],
+  ['ไม่เป็นไร','mai pen rai','no problem']
+]
+
 const activities = [
   ['🃏','Flashcards','Review words and meanings.'],
   ['🔗','Matching','Match Thai words with their English meanings.'],
@@ -495,10 +502,11 @@ function App() {
   const [selectedLibrary, setSelectedLibrary] = useState('consonants')
   const [practiceMode, setPracticeMode] = useState('lesson')
   const [activity, setActivity] = useState(null)
-  const [voiceGender, setVoiceGender] = useState(() => localStorage.getItem('thai-world-voice') || 'female')
+  const [voiceGender, setVoiceGender] = useState(() => localStorage.getItem('thai-world-voice') === 'male' ? 'male' : 'female')
   const [speechRate, setSpeechRate] = useState(0.85)
   const [voiceMessage, setVoiceMessage] = useState('')
   const audioRef = useRef(null)
+  const playbackTokenRef = useRef(0)
   const [quizIndex, setQuizIndex] = useState(0)
   const [quizAnswer, setQuizAnswer] = useState('')
   const [quizScore, setQuizScore] = useState(0)
@@ -506,7 +514,11 @@ function App() {
 
   useEffect(() => localStorage.setItem('thai-world-theme', theme), [theme])
   useEffect(() => localStorage.setItem('thai-world-voice', voiceGender), [voiceGender])
-  useEffect(() => () => { audioRef.current?.pause() }, [])
+  useEffect(() => () => {
+    playbackTokenRef.current += 1
+    audioRef.current?.pause()
+    audioRef.current = null
+  }, [])
 
   const currentLesson = lessons.find(x => x.id === selectedLesson) || lessons[0]
   const quizWords = useMemo(() => currentLesson.vocabulary.slice(0, 5), [currentLesson])
@@ -514,32 +526,70 @@ function App() {
   const openPractice = (mode = 'lesson') => { setPracticeMode(mode); setActivity(null); resetQuiz(); setPage('practice') }
   function resetQuiz() { setQuizIndex(0); setQuizAnswer(''); setQuizScore(0); setQuizDone(false) }
 
+  // Keep this identical to generate_audio.py so the browser hashes the exact
+  // same phrase that the audio generator used (NFC + collapsed spaces + trim).
+  function cleanAudioPhrase(value) {
+    return String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim()
+      .replace(/^[ \t\r\n,.;:!?·•\-–—]+|[ \t\r\n,.;:!?·•\-–—]+$/g, '')
+  }
+
   function chooseThaiVariant(value) {
-    const raw = String(value ?? '').trim()
-    const parts = raw.split(/\s+\/\s+/).map(part => part.trim()).filter(Boolean)
+    const raw = cleanAudioPhrase(value)
+    const parts = raw.split(/\s+\/\s+/).map(cleanAudioPhrase).filter(Boolean)
     if (parts.length !== 2) return raw
 
     const [maleVersion, femaleVersion] = parts
-    const femaleParticle = /^(ค่ะ|คะ|ครับ)$/.test(femaleVersion)
-    if (femaleParticle) {
-      const base = maleVersion.replace(/(ครับ|ค่ะ|คะ)$/, '')
-      return voiceGender === 'female' ? `${base}${femaleVersion}` : maleVersion
+    const femaleStartsWithParticle = /^(ค่ะ|คะ)(?:\s|$)/.test(femaleVersion)
+    if (femaleStartsWithParticle && /ครับ$/.test(maleVersion)) {
+      const base = maleVersion.replace(/ครับ$/, '')
+      return cleanAudioPhrase(voiceGender === 'female' ? `${base}${femaleVersion}` : maleVersion)
     }
-    return voiceGender === 'female' ? femaleVersion : maleVersion
+    if (/^(ค่ะ|คะ|ครับ)$/.test(femaleVersion) && /ครับ$/.test(maleVersion)) {
+      const base = maleVersion.replace(/ครับ$/, '')
+      return cleanAudioPhrase(voiceGender === 'female' ? `${base}${femaleVersion}` : maleVersion)
+    }
+    return cleanAudioPhrase(voiceGender === 'female' ? femaleVersion : maleVersion)
   }
 
-  async function playThaiPhrase(phrase) {
-    const bytes = new TextEncoder().encode(phrase)
+  function changeVoiceGender(nextGender) {
+    if (nextGender === voiceGender) return
+    playbackTokenRef.current += 1
+    audioRef.current?.pause()
+    audioRef.current = null
+    setVoiceGender(nextGender)
+    setVoiceMessage('')
+  }
+
+  async function playThaiPhrase(phrase, playbackToken) {
+    const normalizedPhrase = cleanAudioPhrase(phrase)
+    const bytes = new TextEncoder().encode(normalizedPhrase)
     const digest = await window.crypto.subtle.digest('SHA-256', bytes)
     const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
-    const audio = new Audio(`/audio/${hash}-${voiceGender}.wav`)
+
+    if (playbackToken !== playbackTokenRef.current) return
+
+    const audio = new Audio(`${import.meta.env.BASE_URL}audio/${hash}-${voiceGender}.wav`)
     audio.preload = 'auto'
     audio.playbackRate = Number(speechRate)
     audioRef.current = audio
+
     await new Promise((resolve, reject) => {
-      audio.onended = resolve
-      audio.onerror = () => reject(new Error('This recording is not available yet. Run the audio generator and deploy the public/audio folder.'))
-      audio.play().catch(reject)
+      const finish = () => {
+        if (audioRef.current === audio) audioRef.current = null
+        resolve()
+      }
+      audio.addEventListener('ended', finish, { once: true })
+      // A speaker change or a new phrase pauses the previous audio. Resolve
+      // that old queue instead of leaving a promise waiting forever.
+      audio.addEventListener('pause', finish, { once: true })
+      audio.addEventListener('error', () => {
+        if (audioRef.current === audio) audioRef.current = null
+        reject(new Error(`ยังไม่มีไฟล์เสียงสำหรับ: ${normalizedPhrase}`))
+      }, { once: true })
+      audio.play().catch(error => {
+        if (audioRef.current === audio) audioRef.current = null
+        reject(error)
+      })
     })
   }
 
@@ -548,17 +598,25 @@ function App() {
     const phrases = rawPhrases.map(chooseThaiVariant).filter(Boolean)
     if (!phrases.length) return
 
+    const playbackToken = ++playbackTokenRef.current
+    if (audioRef.current) {
+      audioRef.current.pause()
+      audioRef.current.currentTime = 0
+      audioRef.current = null
+    }
+
     try {
-      if (!window.crypto?.subtle) throw new Error('Secure audio lookup is unavailable in this browser.')
-      if (audioRef.current) {
-        audioRef.current.pause()
-        audioRef.current.currentTime = 0
+      if (!window.crypto?.subtle) throw new Error('ระบบค้นหาไฟล์เสียงต้องใช้ HTTPS หรือ localhost')
+      setVoiceMessage(`กำลังเตรียมเสียง${voiceGender === 'female' ? 'ผู้หญิง' : 'ผู้ชาย'}...`)
+      for (const phrase of phrases) {
+        if (playbackToken !== playbackTokenRef.current) return
+        await playThaiPhrase(phrase, playbackToken)
       }
-      setVoiceMessage(`Preparing ${voiceGender} Thai audio...`)
-      for (const phrase of phrases) await playThaiPhrase(phrase)
-      setVoiceMessage('Audio finished. Listen and repeat!')
+      if (playbackToken === playbackTokenRef.current) setVoiceMessage('เล่นเสียงจบแล้ว ลองพูดตามได้เลย!')
     } catch (error) {
-      setVoiceMessage(error?.message || 'Unable to play this Thai recording. Please try again.')
+      if (playbackToken !== playbackTokenRef.current) return
+      const message = error?.message || 'ไม่สามารถเล่นไฟล์เสียงนี้ได้'
+      setVoiceMessage(`${message} · ตรวจสอบว่าได้สร้างไฟล์ใน public/audio และ deploy แล้ว`)
     }
   }
 
@@ -601,7 +659,7 @@ function App() {
       {page==='lesson' && <PageSection label={`LESSON ${String(currentLesson.id).padStart(2,'0')} OF 10`} title={currentLesson.title} subtitle={`${lessonRomanizations[selectedLesson]} · ${currentLesson.thai}`}>
         <div className="detail-panel lesson-detail">
           <div className="lesson-intro"><span className="section-label">YOUR LEARNING GOALS</span><p>{currentLesson.description}</p><ul>{currentLesson.goals.map(g=><li key={g}>{g}</li>)}</ul></div>
-          <section className="content-section"><h2>🔊 Voice & pronunciation</h2><VoicePanel gender={voiceGender} setGender={setVoiceGender} rate={speechRate} setRate={setSpeechRate} speak={speakThai}/><p className="voice-status" role="status">{voiceMessage}</p></section>
+          <section className="content-section"><h2>🔊 Voice & pronunciation</h2><VoicePanel gender={voiceGender} setGender={changeVoiceGender} rate={speechRate} setRate={setSpeechRate} speak={speakThai}/><p className="voice-status" role="status">{voiceMessage}</p></section>
           <section className="content-section"><h2>📚 Vocabulary</h2><p className="section-help">Listen first, then read the Romanisation, Thai spelling and English meaning.</p><div className="vocabulary-grid">{currentLesson.vocabulary.map((v,i)=><article className="vocabulary-card" key={`${v[0]}-${i}`}><button className="audio-word" onClick={()=>speakThai(v[0])} aria-label={`Listen to ${v[0]}`}>🔊</button><p className="romanization">{v[1]}</p><h3>{v[0]}</h3><p>{v[2]}</p></article>)}</div></section>
           <section className="content-section"><h2>🧠 Grammar & useful notes</h2><div className="grammar-list">{[...currentLesson.grammar,...grammarGuides[selectedLesson]].map(([t,d])=><article key={t}><h3>{t}</h3><p>{d}</p></article>)}</div><p className="section-help">Grammar in context: 20 examples per lesson. The first 10 practise today's topic; the next 10 revisit material from earlier lessons.</p><div className="sentence-example-list">{[...(coreExamples[selectedLesson]||'').trim().split('\n').map(x=>x.split('|')), ...getReviewExamples(selectedLesson)].map(([read,thai,en],i)=><article className="sentence-example" key={`${i}-${thai}`}><span className="example-number">{String(i+1).padStart(2,'0')}</span><div><p className="romanization">{read}</p><h3>{thai}</h3><p>{en}</p></div><button className="audio-word" onClick={()=>speakThai(thai)} aria-label="Listen to sentence">🔊</button></article>)}</div></section>
           <section className="content-section"><h2>💬 Conversation practice</h2><div className="dialogue-list">{currentLesson.dialogue.map(([speaker,thai,en],i)=><article key={i}><strong>{speaker}</strong><div><button className="dialogue-audio" onClick={()=>speakThai(thai)}>🔊</button><div><p className="romanization">{dialogueReadings[thai] || 'Listen and repeat'}</p><h3>{thai}</h3><p>{en}</p></div></div></article>)}</div></section>
@@ -632,7 +690,7 @@ function App() {
 
       {page==='culture' && <PageSection label="DISCOVER THAILAND" title="Thai Culture & Traditions" subtitle="Learn the language through Thai culture and everyday life.">
         <div className="culture-grid">{[['💦','Songkran','สงกรานต์','Thai New Year, water traditions and greetings.'],['🪷','Loy Krathong','ลอยกระทง','A festival of lights, water and traditions.'],['🙏','The Wai','การไหว้','A respectful Thai greeting gesture.'],['🕯️','Buddhist Holidays','วันสำคัญทางพุทธศาสนา','Important days and related vocabulary.'],['👨‍👩‍👧','Family & Daily Life','ครอบครัวและชีวิตประจำวัน','Family, social life and common customs.'],['🇹🇭','Thai Etiquette','มารยาทไทย','Polite language and social manners.']].map(([icon,title,thai,desc])=><CultureCard key={title} icon={icon} title={title} thai={thai} description={desc}/>)}</div>
-        <div className="detail-panel"><h2>Useful cultural expressions</h2><div className="vocabulary-grid">{[['ไหว้','wai','to wai / pay respect'],['ขอบคุณ','khop khun','thank you'],['ขอโทษ','kho thot','sorry / excuse me'],['ไม่เป็นไร','mai pen rai','no problem']].map(v=><article className="vocabulary-card" key={v[0]}><button className="audio-word" onClick={()=>speakThai(v[0])}>🔊</button><p className="romanization">{v[1]}</p><h3>{v[0]}</h3><p>{v[2]}</p></article>)}</div></div>
+        <div className="detail-panel"><h2>Useful cultural expressions</h2><div className="vocabulary-grid">{cultureExpressions.map(v=><article className="vocabulary-card" key={v[0]}><button className="audio-word" onClick={()=>speakThai(v[0])}>🔊</button><p className="romanization">{v[1]}</p><h3>{v[0]}</h3><p>{v[2]}</p></article>)}</div></div>
       </PageSection>}
 
       {page==='game' && <PageSection label="LEARN IT. LIVE IT. PLAY IT." title="Thai Game World" subtitle="A future 2D world where you practise Thai through missions and conversations."><div className="detail-panel game-coming"><div className="detail-icon">🎮</div><h2>Game World — Next stage</h2><p>The learning curriculum is now structured across ten lessons. The next development stage can connect these lessons to a 2D game with schools, restaurants, hospitals, hotels, markets and multiplayer rooms.</p><p>Game missions should use vocabulary and grammar from lessons you have studied.</p></div></PageSection>}
@@ -643,7 +701,7 @@ function App() {
 }
 
 function VoicePanel({gender,setGender,rate,setRate,speak}) {
-  return <div className="voice-panel"><label>Speaker</label><div className="voice-options"><button className={gender==='female'?'selected':''} onClick={()=>setGender('female')}>👩 Female voice</button><button className={gender==='male'?'selected':''} onClick={()=>setGender('male')}>👨 Male voice</button></div><label htmlFor="speech-rate">Speaking speed: {rate===0.7?'Slow':rate===0.85?'Normal':'Fast'}</label><input id="speech-rate" type="range" min="0.7" max="1.1" step="0.15" value={rate} onChange={e=>setRate(Number(e.target.value))}/><button className="pronunciation-button" onClick={()=>speak(gender==='female'?'สวัสดีค่ะ ขอบคุณค่ะ คุณชื่ออะไรคะ':'สวัสดีครับ ขอบคุณครับ คุณชื่ออะไรครับ')}>🔊 Test voice</button><small>These are pre-generated Thai voice recordings. They do not depend on the voices installed on your computer. Generate the audio files once and keep them in public/audio.</small></div>
+  return <div className="voice-panel"><label>Speaker</label><div className="voice-options"><button className={gender==='female'?'selected':''} onClick={()=>setGender('female')}>👩 Female voice</button><button className={gender==='male'?'selected':''} onClick={()=>setGender('male')}>👨 Male voice</button></div><label htmlFor="speech-rate">Speaking speed: {rate===0.7?'Slow':rate===0.85?'Normal':'Fast'}</label><input id="speech-rate" type="range" min="0.7" max="1.0" step="0.15" value={rate} onChange={e=>setRate(Number(e.target.value))}/><button className="pronunciation-button" onClick={()=>speak('สวัสดีครับ / ค่ะ')}>🔊 Test voice</button><small>These are pre-generated Thai recordings. Choose a female or male speaker, then listen and repeat. Thai voices do not need to be installed on your computer.</small></div>
 }
 
 function PracticeActivity({title,words,sentences,speak,quizIndex,setQuizIndex,quizAnswer,setQuizAnswer,quizScore,setQuizScore,quizDone,setQuizDone,resetQuiz}) {
@@ -667,8 +725,16 @@ function PracticeActivity({title,words,sentences,speak,quizIndex,setQuizIndex,qu
 }
 
 function LibraryDetail({topic,speak}) {
-  const [showAll,setShowAll]=useState(false)
-  useEffect(()=>setShowAll(false),[topic])
+  function referenceAudioText(item) {
+    if (topic==='consonants') return item[0].trim().split(/\s+/).pop()
+    if (topic==='wordbuilding') return item[0].split(' = ').pop()
+    const label=String(item[0]||'')
+    if (!/[A-Za-z]/.test(label)) return label
+    const fromLabel=label.match(/[\u0E00-\u0E7F][\u0E00-\u0E7F\s/ฯๆ]*/)?.[0]?.trim()
+    if (fromLabel) return fromLabel
+    const fromDescription=String(item[2]||'').match(/[\u0E00-\u0E7F][\u0E00-\u0E7F\s/ฯๆ]*/)?.[0]?.trim()
+    return fromDescription || label
+  }
   const content={
     consonants:{title:'Thai consonants · พยัญชนะไทย',body:'There are 44 traditional consonant letters, grouped into middle, high and low classes. ฃ and ฅ are historical and no longer used in ordinary modern spelling. Some rare letters do not have ten common modern example words.',items:consonants.map(c=>[`${c[0]} ${c[2]}`,c[1],`${c[3]} class · ${c[5]}`])},
     vowels:{title:'Thai vowels · สระไทย',body:'Vowels can appear before, after, above, below or around a consonant. Learn the written form, sound and length together. These are common teaching patterns; exact sound depends on the syllable.',items:[['อะ','a','short a'],['อา','aa','long aa'],['อิ','i','short i'],['อี','ii','long ee'],['อึ','ue','short ue'],['อื','uee','long ue'],['อุ','u','short u'],['อู','uu','long oo'],['เอะ','e','short e'],['เอ','ee','long e'],['แอะ','ae','short ae'],['แอ','aae','long ae'],['โอะ','o','short o'],['โอ','oo','long o'],['เอาะ','aw','short aw'],['ออ','aaw','long aw'],['เออะ','oe','short oe'],['เออ','oee','long oe'],['เอียะ','ia','short ia'],['เอีย','iia','long ia'],['เอือะ','uea','short uea'],['เอือ','ueea','long uea'],['อัวะ','ua','short ua'],['อัว','uaa','long ua'],['ไอ','ai','ai sound'],['ใอ','ai','ai sound'],['เอา','ao','ao sound']]},
@@ -683,7 +749,8 @@ function LibraryDetail({topic,speak}) {
     classifiers:{title:'Classifiers · ลักษณนาม',body:'Thai commonly places a classifier after a number when counting a noun: noun + number + classifier. Classifiers depend on the noun category.',items:[['คน','khon','people · nak-rian saam khon (นักเรียนสามคน)'],['ตัว','tua','animals / clothing · maeo song tua (แมวสองตัว)'],['เล่ม','lem','books · nang-sue song lem (หนังสือสองเล่ม)'],['อัน','an','general objects · paak-gaa saam an (ปากกาสามอัน)'],['ใบ','bai','sheets / cups / some containers · dtǔa song bai (ตั๋วสองใบ)'],['คัน','khan','vehicles / umbrellas · rot nueng khan (รถหนึ่งคัน)'],['เครื่อง','kh rueang','machines · thoo-ra-sap song khrueang (โทรศัพท์สองเครื่อง)'],['จาน','jaan','plates of food · khao-phat song jaan (ข้าวผัดสองจาน)'],['ขวด','khuat','bottles · naam song khuat (น้ำสองขวด)'],['หลัง','lang','houses / buildings · baan song lang (บ้านสองหลัง)']]},
     wordtypes:{title:'Word types · ชนิดของคำ',body:'Recognise nouns, pronouns, verbs, adjectives, adverbs, prepositions, conjunctions and particles. A word’s role is understood from its position and context.',items:[['คำนาม','kham-naam','noun · baan (บ้าน), rong-rian (โรงเรียน), aa-haan (อาหาร)'],['คำสรรพนาม','kham-san-phan','pronoun · phom (ผม), chan (ฉัน), khun (คุณ), khao (เขา)'],['คำกริยา','kham-kri-yaa','verb · gin (กิน), pai (ไป), rian (เรียน), tham (ทำ)'],['คำวิเศษณ์','kham-wi-set','adjective/adverb · dii (ดี), yai (ใหญ่), reo (เร็ว)'],['คำบุพบท','kham-bu-pho-bot','preposition · nai (ใน), bon (บน), thii (ที่), jaak (จาก)'],['คำเชื่อม','kham-chueam','conjunction · lae (และ), tae (แต่), phro (เพราะ)'],['คำถาม','kham-thaam','question words · a-rai (อะไร), khrai (ใคร), thii-nai (ที่ไหน)'],['คำปฏิเสธ','kham-pa-ti-set','negation · mai (ไม่), mai-mii (ไม่มี)'],['คำช่วย','kham-chuai','particles / auxiliaries · ja (จะ), dai (ได้), gam-lang (กำลัง)'],['คำลงท้าย','kham-long-thaai','polite particles · khrap (ครับ), kha (ค่ะ), kha (คะ)']]}
   }[topic] || {title:'Thai language reference',body:'Choose a topic to explore.',items:[]}
-  return <div className="detail-panel"><h2>{content.title}</h2><p>{content.body}</p>{topic==='wordbuilding' && <div className="word-build-demo"><h3>Build a Thai syllable step by step</h3><div className="build-steps"><div><small>Consonant + vowel</small><em>naa · rice field</em><strong>น + า = นา</strong></div><div><small>Add a final consonant</small><em>naan · long time</em><strong>น + า + น = นาน</strong></div></div><p>Try the 20 examples below. Notice that Thai vowel signs can be placed around the consonant.</p></div>}<div className="reference-grid">{(showAll?content.items:content.items.slice(0,topic==='consonants'?44:20)).map((item,i)=><button key={`${item[0]}-${i}`} className="reference-item" onClick={()=>speak(item[0].split(' = ').pop())}><span className="romanization">{item[1]}</span><strong>{item[0]}</strong><small>{item[2]}</small><em>🔊 Listen</em></button>)}</div>{content.items.length>20 && <button className="secondary-btn" onClick={()=>setShowAll(!showAll)}>{showAll?'Show fewer':'Show all examples'}</button>}</div>
+  const renderReferenceItem = (item,i) => <button type="button" key={`${item[0]}-${i}`} className="reference-item" onClick={()=>speak(referenceAudioText(item))}><span className="romanization">{item[1]}</span><strong>{item[0]}</strong><small>{item[2]}</small><em>🔊 Listen</em></button>
+  return <div className="detail-panel"><h2>{content.title}</h2><p>{content.body}</p>{topic==='wordbuilding' && <div className="word-build-demo"><h3>Build a Thai syllable step by step</h3><div className="build-steps"><div><small>Consonant + vowel</small><em>naa · rice field</em><strong>น + า = นา</strong></div><div><small>Add a final consonant</small><em>naan · long time</em><strong>น + า + น = นาน</strong></div></div><p>Try the 20 examples below. Notice that Thai vowel signs can be placed around the consonant.</p></div>}<div className="reference-grid">{content.items.slice(0,20).map(renderReferenceItem)}</div>{content.items.length>20 && <details className="reference-expander"><summary>Show all examples (+{content.items.length-20})</summary><div className="reference-grid reference-extra-grid">{content.items.slice(20).map((item,i)=>renderReferenceItem(item,i+20))}</div></details>}</div>
 }
 
 function LessonCard({lesson,onClick}) {return <button className="lesson-card" onClick={onClick}><div className="lesson-top"><span className="lesson-number">LESSON {String(lesson.id).padStart(2,'0')}</span><span className="lesson-icon">{lesson.icon}</span></div><h3>{lesson.title}</h3><p className="romanization">{lessonRomanizations[lesson.id]}</p><p>{lesson.thai}</p><span className="lesson-link">Explore lesson →</span></button>}

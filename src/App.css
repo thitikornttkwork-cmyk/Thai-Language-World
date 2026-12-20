@@ -828,3 +828,28 @@ input, select {
     z-index: 3;
   }
 }
+
+
+/* Native, reliable examples expander */
+.reference-expander { margin-top: 18px; }
+.reference-expander > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 11px 20px;
+  border: 1px solid rgba(101, 201, 255, .32);
+  border-radius: 30px;
+  background: rgba(101, 201, 255, .09);
+  color: #a8e2ff;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.reference-expander > summary::-webkit-details-marker { display: none; }
+.reference-expander > summary::after { content: '+'; font-size: 18px; line-height: 1; }
+.reference-expander[open] > summary::after { content: '−'; }
+.reference-extra-grid { margin-top: 14px; }
+.reference-item { transition: border-color .18s ease, transform .18s ease, background .18s ease; }
+.reference-item:hover { border-color: var(--purple); transform: translateY(-2px); }
+.reference-item:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }

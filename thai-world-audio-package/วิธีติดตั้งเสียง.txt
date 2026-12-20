@@ -1,0 +1,39 @@
+THAI LANGUAGE LEARNING WORLD — AUDIO SETUP
+
+สิ่งที่อยู่ในชุดนี้
+- src/App.jsx: App.jsx ที่เปลี่ยนจาก Browser Speech เป็นไฟล์เสียงภาษาไทย
+- generate_audio.py: สคริปต์สร้างเสียงผู้หญิงและผู้ชายลง public/audio
+- ไม่ต้องเปลี่ยน App.css
+
+วิธีติดตั้ง
+1) แตก ZIP นี้ไว้ในโฟลเดอร์หลักของโปรเจกต์ Thai-Language-World
+   (โฟลเดอร์เดียวกับ package.json)
+2) อนุญาตให้แทนที่ src/App.jsx เดิม
+3) เปิด Terminal ใน VS Code ที่โฟลเดอร์หลักของโปรเจกต์
+4) ติดตั้ง PyThaiTTS:
+
+   py -m pip install --upgrade pip
+   py -m pip install pythaitts
+
+5) สร้างไฟล์เสียง:
+
+   py generate_audio.py
+
+สคริปต์จะอ่านข้อความภาษาไทยจาก src/App.jsx แล้วสร้างเสียงสองแบบลงใน
+public/audio/ โดยใช้ MakHamTTS (newvoice_female และ newvoice_male)
+
+หมายเหตุ
+- การรันครั้งแรกจะดาวน์โหลดโมเดลเสียง อาจใช้เวลาหลายนาทีและพื้นที่ดิสก์
+- สคริปต์สร้างไฟล์ WAV แบบ static ไม่เรียก API และไม่มีค่าบริการต่อการกดฟัง
+- เมื่อสร้างเสร็จแล้ว ให้รัน npm run dev และทดสอบปุ่มเสียง
+- ถ้าจะเผยแพร่บน Vercel ต้อง commit/push โฟลเดอร์ public/audio ไปด้วย
+- การเล่นเสียงต้องใช้อินเทอร์เน็ตเพื่อโหลดไฟล์จากเว็บไซต์ แต่ไม่ต้องติดตั้งเสียงไทยใน Windows
+- การโฮสต์ไฟล์และ Bandwidth ยังอยู่ภายใต้โควตาของผู้ให้บริการโฮสต์
+
+ใบอนุญาต
+- PyThaiTTS ระบุ Apache License 2.0
+- MakHamTTS model repository ระบุ Apache License 2.0
+- เก็บไฟล์ AUDIO-LICENSE.txt ที่สคริปต์สร้างไว้กับไฟล์เสียง
+- แหล่งข้อมูล:
+  https://github.com/PyThaiNLP/PyThaiTTS
+  https://huggingface.co/pythainlp/MakHamTTS

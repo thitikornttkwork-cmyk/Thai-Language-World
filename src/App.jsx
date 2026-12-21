@@ -693,7 +693,28 @@ function App() {
         <div className="detail-panel"><h2>Useful cultural expressions</h2><div className="vocabulary-grid">{cultureExpressions.map(v=><article className="vocabulary-card" key={v[0]}><button className="audio-word" onClick={()=>speakThai(v[0])}>🔊</button><p className="romanization">{v[1]}</p><h3>{v[0]}</h3><p>{v[2]}</p></article>)}</div></div>
       </PageSection>}
 
-      {page==='game' && <PageSection label="LEARN IT. LIVE IT. PLAY IT." title="Thai Game World" subtitle="A future 2D world where you practise Thai through missions and conversations."><div className="detail-panel game-coming"><div className="detail-icon">🎮</div><h2>Game World — Next stage</h2><p>The learning curriculum is now structured across ten lessons. The next development stage can connect these lessons to a 2D game with schools, restaurants, hospitals, hotels, markets and multiplayer rooms.</p><p>Game missions should use vocabulary and grammar from lessons you have studied.</p></div></PageSection>}
+      {page==='game' && <PageSection
+  label="LEARN IT. LIVE IT. PLAY IT."
+  title="Thai Game World"
+  subtitle="Learn Thai through adventures, conversations and missions.">
+
+  <div className="detail-panel game-coming">
+    <div className="detail-icon">🎮</div>
+    <h2>Thai World Adventures</h2>
+    <p>Enter the world and practise Thai through interactive adventures!</p>
+
+    <a
+      href="https://thai-world-adventures.vercel.app/"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="pronunciation-button"
+      style={{display:'inline-block',textDecoration:'none',textAlign:'center'}}
+    >
+      🎮 Enter Game World →
+    </a>
+  </div>
+
+</PageSection>}
     </main>
 
     <footer><div className="brand footer-brand"><span className="brand-icon">🪐</span><span><strong>THAI WORLD</strong><small>LANGUAGE LEARNING</small></span></div><p>Learn Thai. Discover Thailand. Connect with the world.</p><span>© 2026 Thai Language Learning World</span></footer>

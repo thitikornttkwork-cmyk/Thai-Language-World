@@ -1,7 +1,1 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-
-// https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
-})
+import react from '@vitejs/plugin-react';import {defineConfig} from 'vite';import {resolve} from 'node:path';export default defineConfig({plugins:[react()],build:{rollupOptions:{input:{main:resolve(process.cwd(),'index.html'),thai:resolve(process.cwd(),'thai-course.html')}}}});

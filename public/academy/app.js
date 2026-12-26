@@ -62,7 +62,9 @@ async function tryAudio(src,id,rate=1){
 async function speak(text,url){
  if(!text)return;let id=++serial;if(audio){audio.pause();audio=null;}synth?.cancel();
  if(lang==="th"){
+  window.ThaiLessonVoice?.stop();
   const mode=currentThaiMode(),voice=chooseThaiVoice(mode),rate=voiceRate(),spoken=thaiSpokenText(text,mode,voice);
+  if(mode==="auto"&&window.ThaiLessonVoice?.has(text)){if(await ThaiLessonVoice.play(text,{rate})){setVoiceStatus("ครูเสียงใหม่ · "+ThaiLessonVoice.gender(text));return}if(id!==serial)return;}
   if(!mode.startsWith("recorded:")&&voice){
    setVoiceStatus("กำลังอ่านด้วย "+voice.name);
    if(await deviceSpeech(spoken,voice,id,rate))return;

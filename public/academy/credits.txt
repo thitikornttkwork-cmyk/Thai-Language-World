@@ -1,1 +1,3 @@
 Vocabulary reused from existing Language World projects. Chinese HSK 2021 levels 1–5; individual sentence credits retained in data. Thai translations where available; otherwise English.
+
+Academy 2027: original multilingual practical phrasebook, grammar examples and vocabulary additions. Oxford Learner's Word Lists are linked as an independent English reference, not copied or represented as an official Oxford dataset. Existing sentence-level attributions are retained unless an original example replaces that sentence. Structural counts do not imply human proofreading of every item.

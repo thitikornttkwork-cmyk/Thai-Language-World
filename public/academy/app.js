@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),lang=new URLSearchParams(location.search).get("lang")||"th",L=LESSONS[lang]||LESSONS.th;let rows=[],filtered=[],page=0,pos=0,tab="words",translation=localStorage.getItem("academyTranslation")||"th",audio=null,serial=0,known=new Set(JSON.parse(localStorage.getItem("academy-"+lang)||"[]")),quizAnswered=false;if(window.speechSynthesis)speechSynthesis.getVoices();const esc=s=>String(s??"").replace(/[&<>"']/g,a=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[a]));const tr=r=>translation==="th"?(r[3]||r[2]):r[2];const meaning=r=>translation==="th"?(r[7]||r[6]):r[6];const updateProgress=()=>{$("progress").textContent="✓ จำได้แล้ว "+known.size+" รายการ";localStorage.setItem("academy-"+lang,JSON.stringify([...known]))};$("languages").innerHTML=Object.entries(LESSONS).map(([k,v])=>'<a class="'+(k===lang?'active':'')+'" href="?lang='+k+'">'+v.native+'</a>').join("");$("heading").textContent=L.title;$("eyebrow").textContent=L.native+" · Learning center";$("description").textContent=L.desc;$("game").href=L.game;$("old").hidden=lang!=="th";$("translation").value=translation;$("translation").onchange=e=>{translation=e.target.value;localStorage.setItem("academyTranslation",translation);render()};$("heroArt").textContent={th:"✿",ja:"桜",ko:"한",fr:"✦",en:"✦",zh:"山"}[lang];if(["zh","en"].includes(lang)){$("heroArt").style.backgroundImage="url(/adventures/"+lang+".webp)";$("heroArt").textContent="";}if(lang==="en"){const a=document.createElement("a");a.className="primary";a.href="/adventures/?lang=en";a.textContent="English adventure →";$("game").after(a)}
-const synth=window.speechSynthesis,thaiVoiceKey="academyThaiVoiceV2",thaiRateKey="academyThaiRateV2";
+const synth=window.speechSynthesis,thaiVoiceKey="academyThaiVoiceV3",thaiRateKey="academyThaiRateV2";
 const thaiNames={"ก":"กอ ไก่","ข":"ขอ ไข่","ฃ":"ขอ ขวด","ค":"คอ ควาย","ฅ":"คอ คน","ฆ":"คอ ระฆัง","ง":"งอ งู","จ":"จอ จาน","ฉ":"ฉอ ฉิ่ง","ช":"ชอ ช้าง","ซ":"ซอ โซ่","ฌ":"ชอ เฌอ","ญ":"ยอ หญิง","ฎ":"ดอ ชฎา","ฏ":"ตอ ปฏัก","ฐ":"ถอ ฐาน","ฑ":"ทอ มณโฑ","ฒ":"ทอ ผู้เฒ่า","ณ":"นอ เณร","ด":"ดอ เด็ก","ต":"ตอ เต่า","ถ":"ถอ ถุง","ท":"ทอ ทหาร","ธ":"ทอ ธง","น":"นอ หนู","บ":"บอ ใบไม้","ป":"ปอ ปลา","ผ":"ผอ ผึ้ง","ฝ":"ฝอ ฝา","พ":"พอ พาน","ฟ":"ฟอ ฟัน","ภ":"พอ สำเภา","ม":"มอ ม้า","ย":"ยอ ยักษ์","ร":"รอ เรือ","ล":"ลอ ลิง","ว":"วอ แหวน","ศ":"สอ ศาลา","ษ":"สอ ฤๅษี","ส":"สอ เสือ","ห":"หอ หีบ","ฬ":"ลอ จุฬา","อ":"ออ อ่าง","ฮ":"ฮอ นกฮูก"};
 function thaiVoiceScore(v){let n=(v.name+" "+v.voiceURI).toLowerCase();return (/natural|neural|premium|enhanced/.test(n)?100:0)+(/premwadee|niwat|achara|google|microsoft|kanya/.test(n)?25:0)+(!v.localService?6:0)+(v.default?2:0)}
 function thaiVoices(){return (synth?.getVoices()||[]).filter(v=>/^th(?:[-_]|$)/i.test(v.lang)).sort((a,b)=>thaiVoiceScore(b)-thaiVoiceScore(a)||a.name.localeCompare(b.name))}
@@ -27,7 +27,7 @@ function configureThaiVoice(){
   const mode=currentThaiMode(),voices=thaiVoices();
   select.replaceChildren();
   const add=(v,n)=>{let o=document.createElement("option");o.value=v;o.textContent=n;select.append(o)};
-  add("auto","เสียงแนะนำ (เลือกอัตโนมัติ)");
+  add("auto","เสียงไทยจากอุปกรณ์ (แนะนำ)");add("experimental","เสียงบันทึกชุดทดลอง (เฉพาะคำที่รองรับ)");
   voices.forEach(v=>add("device:"+v.voiceURI,v.name+(v.localService?" · ในเครื่อง":" · ออนไลน์")));
   add("recorded:female","ไฟล์เสียงเดิม · หญิง");add("recorded:male","ไฟล์เสียงเดิม · ชาย");
   select.value=[...select.options].some(o=>o.value===mode)?mode:"auto";
@@ -64,7 +64,7 @@ async function speak(text,url){
  if(lang==="th"){
   window.ThaiLessonVoice?.stop();
   const mode=currentThaiMode(),voice=chooseThaiVoice(mode),rate=voiceRate(),spoken=thaiSpokenText(text,mode,voice);
-  if(mode==="auto"&&window.ThaiLessonVoice?.has(text)){if(await ThaiLessonVoice.play(text,{rate})){setVoiceStatus("ครูเสียงใหม่ · "+ThaiLessonVoice.gender(text));return}if(id!==serial)return;}
+  if(mode==="experimental"&&window.ThaiLessonVoice?.has(text)){if(await ThaiLessonVoice.play(text,{rate})){setVoiceStatus("ครูเสียงใหม่ · "+ThaiLessonVoice.gender(text));return}if(id!==serial)return;}
   if(!mode.startsWith("recorded:")&&voice){
    setVoiceStatus("กำลังอ่านด้วย "+voice.name);
    if(await deviceSpeech(spoken,voice,id,rate))return;

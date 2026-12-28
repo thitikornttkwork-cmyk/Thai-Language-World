@@ -11,9 +11,9 @@ let section=sections.some(x=>x[0]===params.get("section"))?params.get("section")
 if(!["us","uk","compare"].includes(accent))accent="compare";
 let chapter=Number(params.get("chapter")||0);if(!Number.isInteger(chapter)||chapter<0||chapter>=ACCENT.length)chapter=0;
 let labView=params.get("lab")==="chart"?"chart":params.get("lab")==="practice"?"practice":"lesson",chartSound=null,rate=.85,quiz=null,quizScore=0,quizTotal=0,rec=null,stream=null,recordUrl=null,recToken=0;
-const url=(s=section)=>"research.html?lang="+lang+"&section="+s+(s==="accent"?"&accent="+accent+"&chapter="+chapter+"&lab="+labView:"");
+const url=(s=section)=>"research.html?lang="+lang+"&ui="+UI_LANG+"&section="+s+(s==="accent"?"&accent="+accent+"&chapter="+chapter+"&lab="+labView:"");
 const sync=()=>history.replaceState(null,"",url());
-el("langs").innerHTML=Object.entries(LANG).map(([k,v])=>'<a href="research.html?lang='+k+'&section='+(k==="en"?"accent":"history")+'" class="'+(k===lang?"active":"")+'" '+(k===lang?'aria-current="page"':"")+'>'+esc(v.native)+'</a>').join("");
+el("langs").innerHTML=Object.entries(LANG).map(([k,v])=>'<a href="research.html?lang='+k+'&ui='+UI_LANG+'&section='+(k==="en"?"accent":"history")+'" class="'+(k===lang?"active":"")+'" '+(k===lang?'aria-current="page"':"")+'>'+esc(v.native)+'</a>').join("");
 const view=el("view");
 const refList=ids=>'<ol class="references">'+[...new Set(ids)].filter(k=>REF[k]).sort((a,b)=>REF[a][0].localeCompare(REF[b][0])).map(k=>'<li>'+REF[k][0]+' <a href="'+REF[k][1]+'" target="_blank" rel="noopener noreferrer">'+REF[k][1]+'</a></li>').join("")+'</ol>';
 const refsFor=["hart","lee","munro","nation","serrano"];
@@ -35,7 +35,7 @@ return article("References · APA 7","รวมแหล่งวิชากา
 }
 const visibleChapters=()=>ACCENT.map((c,i)=>({c,i})).filter(({c})=>accent==="compare"||c[2]==="both"||c[2]==="compare"||c[2]===accent);
 function examplesEnglish(items){
-return items.map(([txt,uk,us,tip])=>'<div class="example"><div class="sampleline"><b class="sample">'+esc(txt)+'</b><div class="row">'+(accent!=="uk"?speakButton(txt,"en-US","▶ US"):"")+(accent!=="us"?speakButton(txt,"en-GB","▶ UK"):"")+'</div></div>'+(accent!=="us"?'<p><b>UK</b> <span class="ipa">'+esc(uk)+'</span></p>':"")+(accent!=="uk"?'<p><b>US</b> <span class="ipa">'+esc(us)+'</span></p>':"")+'<p class="muted">'+esc(tip)+'</p></div>').join("");
+return items.map(([txt,uk,us,tip,gloss])=>'<div class="example"><div class="sampleline"><b class="sample">'+esc(txt)+'</b><div class="row">'+(accent!=="uk"?speakButton(txt,"en-US","▶ US"):"")+(accent!=="us"?speakButton(txt,"en-GB","▶ UK"):"")+'</div></div>'+(gloss?'<p class="translation-gloss" lang="th">'+esc(gloss)+'</p>':"")+(accent!=="us"?'<p><b>UK</b> <span class="ipa">'+esc(uk)+'</span></p>':"")+(accent!=="uk"?'<p><b>US</b> <span class="ipa">'+esc(us)+'</span></p>':"")+'<p class="muted">'+esc(tip)+'</p></div>').join("");
 }
 const optionsQuestion=(q,id)=>'<div class="q" data-question="'+id+'"><h4>'+esc(q[0])+'</h4>'+q[1].map((v,i)=>'<button data-option="'+i+'">'+esc(v)+'</button>').join("")+'<div class="feedback" role="status"></div></div>';
 function labTop(){return '<div class="panel"><div class="accenttop"><div><h2>English Pronunciation & Accent Lab</h2><p class="muted">OALD phonemic symbols · General American / mainstream British</p></div><div class="pillrow" aria-label="เลือกสำเนียง">'+[["us","American"],["uk","British"],["compare","เปรียบเทียบ US / UK"]].map(([k,t])=>'<button data-accent="'+k+'" aria-pressed="'+(accent===k)+'">'+t+'</button>').join("")+'</div></div><div class="row">'+[["lesson","บทเรียน"],["chart","IPA & อวัยวะ"],["practice","ฝึกฟัง Minimal pairs"]].map(([k,t])=>'<button data-lab="'+k+'" aria-pressed="'+(labView===k)+'">'+t+'</button>').join("")+'<label>ความเร็ว <select id="rate"><option value=".65">ช้า 0.65×</option><option value=".85">ฝึก 0.85×</option><option value="1">ปกติ 1×</option><option value="1.1">เร็ว 1.1×</option></select></label><button id="stopSpeak">■ หยุดเสียง</button></div>'+voiceStatus()+'</div>'}

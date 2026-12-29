@@ -29,3 +29,25 @@ time(560);r=await sync(swordA,{weapon:3,action:{seq:3,kind:'shot',target:swordB.
 time(560);await fixture('battle',s=>{s.players.find(p=>p.id===swordB.me).z=-9;});r=await sync(swordA,{weapon:3,action:{seq:4,kind:'slash',target:swordB.me}});assert.equal(r.last_result.kind,'miss');
 time(560);r=await sync(swordA,{weapon:0,action:{seq:5,kind:'slash',target:swordB.me}});assert.equal(r.last_result.kind,'miss');
 console.log('PASS duel equipment, guard/block, successful blade hit, no sword ranged shots, distance check, no slash with ranged equipment');
+// V8: auto deflect at arbitrary yaw; independent weapon damage and shot rate;
+// scoped/normal precision; blade words; utilities and synchronized outcomes.
+time(560);await fixture('battle',s=>{let [p,q]=s.players;Object.assign(p,{x:-10,z:-2,seen:now,moveAt:now,shield:0,weapon:0,credit:3,creditAt:now,creditGear:0});Object.assign(q,{x:-10,z:-4,seen:now,moveAt:now,shield:0,hp:100,weapon:3,guard:false,yaw:Math.PI/2})});
+r=await sync(swordA,{weapon:0,actions:[{seq:6,kind:'shot',target:swordB.me,gear:0},{seq:7,kind:'shot',target:swordB.me,gear:0}]});
+assert.equal(r.last_result.kind,'deflect');assert.equal(r.action_results.find(a=>a.seq===6).kind,'deflect');assert.equal(r.players.find(p=>p.id===swordB.me).hp,100);
+time(1000);await fixture('battle',s=>{let [p,q]=s.players;Object.assign(q,{weapon:0,hp:100});Object.assign(p,{credit:3,creditGear:0,creditAt:now})});
+r=await sync(swordA,{weapon:0,actions:[{seq:8,kind:'shot',target:swordB.me,gear:0},{seq:9,kind:'shot',target:swordB.me,gear:0}]});assert.equal(r.players.find(x=>x.id===swordB.me).hp,32);
+time(1000);await fixture('battle',s=>{let [p,q]=s.players;Object.assign(q,{hp:100});Object.assign(p,{credit:4,creditGear:2,creditAt:now})});
+r=await sync(swordA,{weapon:2,actions:[{seq:10,kind:'shot',target:swordB.me,gear:2},{seq:11,kind:'shot',target:swordB.me,gear:2},{seq:12,kind:'shot',target:swordB.me,gear:2}]});assert.equal(r.players.find(x=>x.id===swordB.me).hp,34);
+time(1000);await fixture('battle',s=>{s.players[1].hp=100});
+r=await sync(swordA,{weapon:1,action:{seq:13,kind:'shot',target:swordB.me,gear:1,focus:false}});assert.equal(r.players.find(x=>x.id===swordB.me).hp,35);
+time(950);await fixture('battle',s=>{s.players[1].hp=100});
+r=await sync(swordA,{weapon:1,action:{seq:14,kind:'shot',target:swordB.me,gear:1,focus:true}});assert.equal(r.last_result.kind,'eliminate');
+time(3100);await sync(swordB);await fixture('battle',s=>{let p=s.players[0],q=s.players[1];Object.assign(p,{x:-10,z:-2,seen:now,moveAt:now,shield:0});Object.assign(q,{x:-10,z:-4,seen:now,moveAt:now,shield:0,hp:100});let t=s.targets.find(t=>t.correct);Object.assign(t,{x:-10,z:-3,ready:0});});
+const swordTarget=(await sync(swordA)).targets.find(t=>t.x===-10&&t.z===-3);
+r=await sync(swordA,{weapon:3,action:{seq:15,kind:'word-slash',target:swordTarget.id,gear:3}});assert.equal(r.last_result.kind,'word');
+time(600);r=await sync(swordA,{weapon:3,action:{seq:16,kind:'utility',utility:'smoke',x:-10,z:-3}});assert.equal(r.last_result.kind,'utility');assert.equal(r.zones[0].type,'smoke');assert.equal(r.players.find(x=>x.id===swordA.me).utility.smoke,0);
+time(600);r=await sync(swordA,{weapon:0,action:{seq:17,kind:'shot',target:swordB.me,gear:0}});assert.equal(r.last_result.kind,'smoke');
+time(600);r=await sync(swordA,{action:{seq:18,kind:'utility',utility:'flash',x:-10,z:-4}});assert.equal(r.last_result.kind,'utility');assert.ok(r.players.find(x=>x.id===swordB.me).blinded>0);assert.equal((await sync(swordB)).zones.length,2);
+time(600);r=await sync(swordA,{action:{seq:19,kind:'utility',utility:'burst',x:-10,z:-4}});assert.equal(r.last_result.kind,'utility');assert.equal(r.players.find(x=>x.id===swordB.me).hp,45);
+r=await sync(swordA,{action:{seq:20,kind:'utility',utility:'burst',x:-10,z:-4}});assert.equal(r.last_result.kind,'empty');
+console.log('PASS V8 360° deflect, batched auto fire, weapon tradeoffs, precision damage, blade learning, smoke, flash, burst and shared inventories.');

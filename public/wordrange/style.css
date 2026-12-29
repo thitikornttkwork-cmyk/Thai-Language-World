@@ -173,3 +173,16 @@ body{background:#101e25}#vignette{background:radial-gradient(ellipse at 50% 46%,
 #app{touch-action:manipulation}
 #menu .menu-scroll{touch-action:pan-y}
 #app.live-mode .live-panel.collapsed #liveScores,#app.live-mode .live-panel.collapsed #leaveLive{display:none}
+
+/* V8 utility strip. Fixed in the safe area, independent of aim and movement. */
+#utilityDock{position:absolute;z-index:7;display:flex;align-items:center;gap:5px;left:24px;bottom:96px;padding:4px;border:1px solid #90bbb670;border-radius:9px;background:#10242ded;pointer-events:auto}
+#utilityDock[hidden]{display:none}
+#utilityDock button{font:800 10px/1.1 system-ui,sans-serif;letter-spacing:.06em;color:#e8f6ee;border:1px solid #6e99966b;border-radius:6px;padding:10px 9px;background:#1c3841;white-space:nowrap;touch-action:manipulation}
+#utilityDock #utilityThrow{color:#0e262d;background:#e9c97b;border-color:#e9c97b}#utilityDock button:disabled{opacity:.45}
+#utilityFlash,#smokeScreen,#deflectFx{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .25s ease}
+#utilityFlash{background:#f4faff;z-index:3}#smokeScreen{background:radial-gradient(ellipse,#8296a1a8,#8fa6b4df)}
+#deflectFx{box-shadow:inset 0 0 42px 7px #8be4ff;background:radial-gradient(ellipse,transparent 60%,#6be6f45c);transition:opacity .13s ease}#deflectFx.active{opacity:.85}
+@media(max-width:800px),(pointer:coarse),(max-height:520px){#utilityDock{left:var(--hudL,10px);bottom:calc(var(--hudB,10px) + 115px);gap:3px;padding:3px}#utilityDock button{padding:9px 6px;font-size:9px;min-height:36px}#app.utilities #miniRadar{bottom:calc(var(--hudB,10px) + 163px);width:61px;left:var(--hudL,10px);right:auto}}
+@media(orientation:landscape) and (max-height:520px){#utilityDock{bottom:calc(var(--hudB,10px) + 101px)}#app.utilities #miniRadar{display:none}}
+@media(max-height:690px) and (orientation:portrait){#app.utilities #miniRadar{display:none}}
+@media(prefers-reduced-motion:reduce){#utilityFlash,#smokeScreen,#deflectFx{transition:none}#utilityFlash{background:#b9c3ca}}

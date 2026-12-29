@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#101c22"><title>WordRange • English Target Academy</title><link rel="stylesheet" href="./style.css?v=5">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#101c22"><title>WordRange • English Target Academy</title><link rel="stylesheet" href="./style.css?v=5.1">
 </head>
 <body>
 <div id="app">
@@ -34,7 +34,6 @@
      <button data-mode="sentence" class="choice"><span class="choice-icon">…</span><b>Fill the Gap</b><small>เติมคำในประโยค</small></button>
     </div></section>
     <section class="pack-section"><div class="section-label">WORD PACK <span>เลือกชุดคำศัพท์</span></div><select id="wordPack" aria-label="Word pack / ชุดคำศัพท์"></select><p id="packCount" role="status"></p></section><section class="split"><div><div class="section-label">TARGETS <span>รูปแบบเป้า</span></div><div class="segments" id="motionSelect"><button data-motion="pop" class="active">Pop-up</button><button data-motion="rush">Approach</button><button data-motion="mix">Mixed</button></div></div><div><div class="section-label">LEVEL <span>ระดับ</span></div><select id="level"><option value="all">All levels</option><option value="A1">A1 Beginner</option><option value="A2">A2 Elementary</option><option value="B1">B1 Intermediate</option><option value="B2">B2 Upper intermediate</option></select></div></section></div>
-    </div>
     <section class="split performance-options"><label>GAME SPEED · ความเร็ว<select id="gameSpeed"><option value=".8">0.8× Relaxed</option><option value="1" selected>1× Normal</option><option value="1.2">1.2× Fast</option></select></label><label>GRAPHICS · ภาพ<select id="graphics"><option value="auto">Auto · อัตโนมัติ</option><option value="low">Smooth · ลื่นไหล</option><option value="high">High · สวย</option></select></label></section>
     <section><div class="section-label">OPERATOR <span>เลือกตัวละคร</span></div><div class="operator-picks" id="operatorSelect">
       <button data-operator="male" class="active" aria-pressed="true"><span class="portrait male"></span><span class="operator-copy"><b>ATLAS</b><small>ชาย · Male</small></span></button>
@@ -53,5 +52,5 @@
  <div id="leaderboard" class="overlay hidden"><div class="menu-card leaderboard-card"><div class="board-heading"><div><div class="menu-kicker"><span class="dot"></span> ONLINE COMPETITION</div><h1>Range Rankings</h1></div><button id="closeBoard" class="icon-btn" aria-label="Close leaderboard">×</button></div><div class="board-meta"><span id="boardDate">Daily challenge</span><span id="livePlayers">Connecting…</span></div><div class="segments board-tabs"><button data-scope="today" class="active">Today</button><button data-scope="all">All-time</button></div><div id="boardStatus" role="status">Loading leaderboard…</div><div id="boardRows" class="ranking-list"></div><section class="live-section"><h2>Currently competing</h2><div id="activeRows"></div></section><button id="refreshBoard" class="secondary">Refresh rankings</button></div></div>
  <div id="fatal" class="overlay hidden"><div class="menu-card"><h1>WebGL unavailable</h1><p>Try Chrome, Safari or Edge with hardware acceleration enabled. This game requires WebGL 2.</p></div></div>
 </div>
-<audio id="wordAudio" preload="auto" hidden></audio><script type="module" src="./game.js?v=5"></script>
+<audio id="wordAudio" preload="auto" hidden></audio><script type="module" src="./game.js?v=5.1"></script>
 </body></html>

@@ -29,7 +29,7 @@ export function createVanguard(parent,m,scale=1){
 }
 export function sleeveBetween(parent,a,b,r,cloth,armor,trim){
  const A=new T.Vector3(...a),B=new T.Vector3(...b),delta=B.clone().sub(A),L=delta.length(),grp=new T.Group();grp.position.copy(A);grp.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize());parent.add(grp);
- addMesh(grp,sculpt([[0,.64*r,.63*r],[L*.13,.88*r,.85*r],[L*.37,r,.9*r],[L*.68,1.02*r,.96*r],[L*.87,.92*r,.89*r],[L,.82*r,.78*r]],18),cloth);
+ addMesh(grp,sculpt([[0,.64*r,.63*r],[L*.13,.88*r,.85*r],[L*.25,.92*r,.86*r],[L*.35,r,.91*r],[L*.43,.93*r,.84*r],[L*.52,1.02*r,.96*r],[L*.62,.96*r,.89*r],[L*.71,1.04*r,.97*r],[L*.79,.93*r,.89*r],[L*.87,.96*r,.89*r],[L,.82*r,.78*r]],18),cloth);
  const cuff=addMesh(grp,sculpt([[.012,.73*r,.73*r],[L*.12,.91*r,.91*r],[L*.19,.98*r,.95*r]],14),trim);
  const plate=bevel(grp,armor,0,L*.48,-r*.82,r*1.43,L*.33,r*.35,.014);plate.rotation.x=-.07;
  for(let i=0;i<3;i++)bevel(grp,trim,0,L*(.36+i*.105),-r*.99,r*1.1,.022,.014,.005);

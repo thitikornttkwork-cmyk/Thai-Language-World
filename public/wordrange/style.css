@@ -232,3 +232,12 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;-webki
 #modelCanvas{width:100%;height:min(58dvh,490px);display:block;border:1px solid #89a9a24d;border-radius:10px}
 .model-preview-actions{display:grid;grid-template-columns:.8fr 1.2fr;gap:6px}.model-preview-actions button{padding:11px 6px;font-size:11px;font-weight:800;min-height:42px}.model-preview-card small{text-align:center;color:#aac6c4;font-size:11px}
 @media(orientation:landscape) and (max-height:450px){.model-preview-card{width:min(740px,100%);padding:7px;gap:4px}#modelCanvas{height:calc(100dvh - 112px)}.model-preview-card small{display:none}.model-preview-actions button{min-height:30px;padding:5px}}
+/* V10: compact mixed-challenge HUD and arc effect, without intercepting touch. */
+#slashFx{background:radial-gradient(ellipse at 51% 42%,transparent 0 34%,rgba(183,244,255,.04) 37%,rgba(116,225,255,.65) 38%,rgba(238,252,255,.96) 39%,rgba(93,182,235,.25) 41%,transparent 46%);transform:rotate(-24deg) scale(1.12,.65);filter:drop-shadow(0 0 9px #6bbcf4)}
+#guardIndicator{font-variant-numeric:tabular-nums;max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#replay{white-space:nowrap;touch-action:manipulation}
+@media(max-width:600px){#question{font-size:clamp(16px,4.7vw,25px)}#replay{font-size:11px;padding:5px 8px;min-height:34px}}
+@media(max-height:520px) and (orientation:landscape){#question{font-size:clamp(14px,2.4vw,21px)}#replay{min-height:28px;padding:4px 8px}}
+#question{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#instruction{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media(max-height:520px) and (orientation:landscape){#question,#instruction{-webkit-line-clamp:1}}

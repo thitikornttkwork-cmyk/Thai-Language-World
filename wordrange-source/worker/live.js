@@ -1,5 +1,5 @@
 // Shared, anonymous arcade rooms. The room revision is the authority for every claim.
-const LIVE_MAX=8,LIVE_MS=180000,LIVE_COUNTDOWN=5000,LIVE_HOLD=12000,LIVE_STALE=15000,LIVE_SCHEMA=3;
+const LIVE_MAX=8,LIVE_MS=180000,LIVE_COUNTDOWN=5000,LIVE_HOLD=12000,LIVE_STALE=15000,LIVE_SCHEMA=4;
 const liveClamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const liveAngle=n=>Math.atan2(Math.sin(n),Math.cos(n));
 const liveMode=s=>['race','fight','battle','battle-team','battle-bots','battle-team-bots'].includes(s);
@@ -17,27 +17,43 @@ function liveHumans(s,now){return s.players.filter(p=>!p.bot&&liveAwake(p,now))}
 function liveStatus(s,now){return s.end&&now>=s.end?'finished':s.start?(now<s.start?'countdown':'running'):'waiting'}
 function liveSpawn(s,p,now){let others=s.players.filter(q=>q.id!==p.id&&liveAwake(q,now)&&!q.respawn);let best=-1,chosen;
  for(const a of ARENA.spawns){let dis=others.length?Math.min(...others.map(q=>Math.hypot(q.x-a[0],q.z-a[1]))):0;if(dis>best){best=dis;chosen=a}}
- p.x=chosen[0];p.z=chosen[1];p.yaw=p.z<-13?Math.PI:0;p.hp=100;p.guard=false;p.utility=newUtilities();p.blinded=0;p.credit=1;p.creditAt=now;p.creditGear=p.weapon;p.respawn=0;p.shield=now+2500;p.spawn=(p.spawn||0)+1;p.moveAt=now;
+ p.x=chosen[0];p.z=chosen[1];p.yaw=p.z<-13?Math.PI:0;p.hp=100;p.guard=false;p.guardEnergy=100;p.guardAt=now;p.utility=newUtilities();p.blinded=0;p.credit=1;p.creditAt=now;p.creditGear=p.weapon;p.respawn=0;p.shield=now+2500;p.spawn=(p.spawn||0)+1;p.moveAt=now;
 }
 function liveTeam(s,now){if(!teamMode(s.mode))return null;const n=[0,0];for(const p of s.players)if(liveAwake(p,now))n[p.team]++;return n[0]<=n[1]?0:1}
 function makePlayer(s,now,opts){let p={id:opts.id,hash:opts.hash||'',name:opts.name,operator:opts.operator==='female'?'female':'male',weapon:Number.isInteger(opts.weapon)?liveClamp(opts.weapon,0,3):0,guard:false,bot:!!opts.bot,team:liveTeam(s,now),seen:now,left:false,score:0,round:0,shots:0,correct:0,words:0,streak:0,tags:0,deaths:0,action:0,lastShot:0,result:null,results:[],spawn:0,think:now+1000};liveSpawn(s,p,now);return p}
 const choose=(a,r)=>a[Math.floor(r()*a.length)];
-function spawnWord(s,slot,now){const r=seeded(s.id+'-target-'+(++s.targetSerial));let pool=packWords(WORDS,s.pack);if(pool.length<2)pool=WORDS;let word=choose(pool,r),match=r()<.68;let wrong=pool.filter(x=>x.thai!==word.thai);let th=match?word.thai:choose(wrong,r).thai;
+// Seven independent question types. Every board publishes its own task and candidate;
+// only the authority knows whether that candidate is correct.
+const BATTLE_TASKS=['match','reverse','spelling','sentence','synonym','antonym','listen'];
+const synonymPairs={beautiful:'lovely',clean:'spotless',cold:'chilly',happy:'glad',heavy:'weighty',quiet:'silent',journey:'trip',wonderful:'excellent',arrive:'reach',cancel:'call off',careful:'cautious',comfortable:'cosy',decide:'choose',discover:'find',enjoy:'take pleasure in',explain:'clarify',famous:'well-known',improve:'enhance',necessary:'required',perhaps:'maybe',polite:'courteous',prepare:'get ready',receive:'get',repair:'fix',search:'look for',suggest:'propose',support:'assist',achieve:'accomplish',advantage:'benefit',arrange:'organize',avoid:'stay away from',confident:'self-assured',consider:'think about',convenient:'handy',encourage:'motivate',exhausted:'worn out',familiar:'well-known',flexible:'adaptable',generous:'giving',imagine:'picture',maintain:'preserve',opportunity:'chance',patient:'tolerant',recognize:'identify',recommend:'suggest',suitable:'appropriate',unusual:'rare',valuable:'precious',accurate:'correct',adequate:'sufficient',ambitious:'aspiring',analyze:'examine',assume:'suppose',beneficial:'helpful',comprehensive:'thorough',consequence:'result',consistent:'steady',contribute:'give',demonstrate:'show',essential:'necessary',evaluate:'assess',evidence:'proof',feasible:'practicable',fundamental:'basic',identify:'recognize',implement:'carry out',interpret:'explain',justify:'defend',perspective:'viewpoint',precise:'exact',reliable:'dependable',significant:'important',valid:'sound'};
+const antonymPairs={beautiful:'ugly',clean:'dirty',cold:'hot',early:'late',happy:'sad',heavy:'light',hungry:'full',quiet:'noisy',night:'day',thirsty:'quenched',careful:'careless',comfortable:'uncomfortable',different:'same',famous:'unknown',future:'past',necessary:'unnecessary',polite:'rude',remember:'forget',arrive:'depart',borrow:'lend',cancel:'confirm',receive:'send',repair:'break',improve:'worsen',advantage:'disadvantage',confident:'insecure',convenient:'inconvenient',encourage:'discourage',exhausted:'refreshed',familiar:'unfamiliar',flexible:'rigid',generous:'stingy',patient:'impatient',responsible:'irresponsible',suitable:'unsuitable',unusual:'ordinary',valuable:'worthless',accurate:'inaccurate',adequate:'inadequate',appropriate:'inappropriate',beneficial:'harmful',consistent:'inconsistent',efficient:'inefficient',essential:'optional',feasible:'impractical',independent:'dependent',precise:'imprecise',reliable:'unreliable',significant:'insignificant',sustainable:'unsustainable',valid:'invalid'};
+function typo(word,r){let i=1+Math.floor(r()*(word.length-2));if(word[i]===word[i+1])return word.slice(0,i)+word[i]+word.slice(i);return word.slice(0,i)+word[i+1]+word[i]+word.slice(i+2)}
+function nextTask(s,r){if(s.mode==='race')return 'match';if(!s.taskDeck?.length){s.taskDeck=[...BATTLE_TASKS];for(let i=s.taskDeck.length-1;i>0;i--){let j=Math.floor(r()*(i+1));[s.taskDeck[i],s.taskDeck[j]]=[s.taskDeck[j],s.taskDeck[i]]}}return s.taskDeck.pop()}
+function spawnWord(s,slot,now){const r=seeded(s.id+'-target-'+(++s.targetSerial));let pool=packWords(WORDS,s.pack);if(pool.length<2)pool=WORDS;let task=nextTask(s,r),eligible=task==='synonym'?pool.filter(w=>synonymPairs[w.word]):task==='antonym'?pool.filter(w=>antonymPairs[w.word]):task==='spelling'?pool.filter(w=>w.word.length>=4):pool;if(!eligible.length){task='match';eligible=pool}
+ let word=choose(eligible,r),match=r()<.6;let wrong=pool.filter(x=>x.thai!==word.thai&&x.word!==word.word);let other=choose(wrong,r),th=match?word.thai:other.thai,question=word.word,answer=th,hint='',audioWord=null,solution=word.thai;
+ if(task==='reverse'){question=word.thai;answer=match?word.word:other.word;solution=word.word}
+ if(task==='spelling'){question=word.thai;answer=match?word.word:typo(word.word,r);if(answer===word.word)answer=word.word+'x';solution=word.word}
+ if(task==='sentence'){question=word.sentence;hint=word.thai;answer=match?word.word:other.word;solution=word.word}
+ if(task==='synonym'||task==='antonym'){const pairs=task==='synonym'?synonymPairs:antonymPairs,opposite=task==='synonym'?antonymPairs:synonymPairs;question=word.word;hint=word.thai;solution=pairs[word.word];answer=match?solution:opposite[word.word]||choose(Object.values(pairs).filter(v=>v!==solution),r);if(!match&&answer===solution)answer='not '+solution}
+ if(task==='listen'){question='♪ LISTEN / ฟังเสียง';audioWord=word.word;answer=th;solution=word.thai}
  // Coordinates are generated once, persisted, and sent to everybody.
  let x,z;for(let i=0;i<100;i++){x=Math.round((-11.5+r()*23)*10)/10;z=Math.round((-22+r()*25)*10)/10;if(arenaOpen(x,z,1.0)&&s.targets.every(t=>t.slot===slot||Math.hypot(t.x-x,t.z-z)>3.5))break}
  if(!arenaOpen(x,z,.75)) [x,z]=ARENA.spawns[slot%ARENA.spawns.length];
- return {id:s.id.slice(0,8)+'-'+s.targetSerial,slot,x,z,word:word.word,thai:th,correct:match,level:word.level,ready:now+650};
+ return {id:s.id.slice(0,8)+'-'+s.targetSerial,slot,x,z,task,word:word.word,thai:th,question,answer,hint,audioWord,solution,correct:match,level:word.level,ready:now+650};
 }
 function liveEvent(s,kind,p,q,now,extra={}){s.events.push({n:++s.event,kind,from:p.id,to:q?.id||null,fromName:p.name,toName:q?.name||null,at:now,...extra});if(s.events.length>32)s.events.shift()}
 function claim(s,p,t,now){if(!t||t.ready>now)return 'claimed';let good=t.correct;let delta=good?100:-25;p.score=Math.max(0,p.score+delta);if(good){p.correct++;p.words++;p.round=p.words;p.streak++}else p.streak=0;
  liveEvent(s,good?'word':'wrong',p,null,now,{target:t.id,word:t.word,delta});s.targets=s.targets.filter(a=>a.id!==t.id);s.targets.push(spawnWord(s,t.slot,now));return good?'word':'wrong'}
 function hostile(s,p,q,now){return q&&q.id!==p.id&&liveAwake(q,now)&&!q.respawn&&q.shield<=now&&s.mode!=='race'&&(!teamMode(s.mode)||q.team!==p.team)}
 function harm(s,p,q,now,damage,kind){q.hp=Math.max(0,q.hp-damage);if(kind!=='burst')p.correct++;liveEvent(s,kind,p,q,now,{gear:p.weapon,damage});if(q.hp===0){q.deaths++;q.respawn=now+2800;p.tags++;p.score+=s.mode==='fight'?1:50;liveEvent(s,'eliminate',p,q,now,{gear:p.weapon});return 'eliminate'}return kind}
+function chargeGuard(p,now){const dt=liveClamp((now-(p.guardAt??now))/1000,0,5);p.guardAt=now;p.guardEnergy=liveClamp((p.guardEnergy??100)+(p.guard?0:dt*26),0,100)}
+function frontGuard(p,q,now,cost){chargeGuard(q,now);if(q.weapon!==3||!q.guard||q.blinded>now||q.guardEnergy<cost)return false;
+ const angle=liveAngle(Math.atan2(q.x-p.x,q.z-p.z)-q.yaw);if(Math.abs(angle)>Math.PI/3)return false;
+ q.guardEnergy-=cost;return true
+}
 function tag(s,p,q,now,slash=false,focus=false){
  if(!hostile(s,p,q,now))return '';
- // Legendary Vanguard automatically deflects every ranged arcade hit, regardless of facing.
- if(!slash&&q.weapon===3){liveEvent(s,'deflect',p,q,now,{gear:p.weapon});return 'deflect'}
- if(slash&&q.weapon===3&&q.guard){liveEvent(s,'block',p,q,now,{gear:p.weapon});return 'block'}
+ if(frontGuard(p,q,now,slash?36:30)){let kind=slash?'block':'deflect';liveEvent(s,kind,p,q,now,{gear:p.weapon,energy:q.guardEnergy});return kind}
  return harm(s,p,q,now,slash?40:p.weapon===1?(focus?100:65):WR_LOADOUT[p.weapon]?.damage||34,slash?'slash':'tag');
 }
 function smokeBetween(s,x,z,xx,zz,now){
@@ -61,7 +77,7 @@ function botTick(s,now){if(!botMode(s.mode)||now-s.botAt<550)return;let dt=liveC
   let targets=s.targets.filter(t=>t.ready<=now&&t.correct),near=targets.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]; let opponents=s.players.filter(q=>q.id!==p.id&&liveAwake(q,now)&&!q.respawn&&q.shield<=now&&(!teamMode(s.mode)||p.team!==q.team));
   const blade=p.weapon===3;const rival=blade?opponents.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]:null;
   const target=rival||near||choose(ARENA.spawns,r);let tx=target.x??target[0],tz=target.z??target[1],dx=tx-p.x,dz=tz-p.z,dist=Math.hypot(dx,dz);
-  if(blade)p.guard=!!rival&&dist<2.45&&r()<.32;
+  if(blade)p.guard=!!rival&&dist<5&&p.guardEnergy>=30&&r()<.32;
   if(dist>2){let a=Math.atan2(dz,dx),speed=2.15*s.pace*dt;for(let angle of [0,.85,-.85,1.6,-1.6,Math.PI]){let x=p.x+Math.cos(a+angle)*speed,z=p.z+Math.sin(a+angle)*speed;if(arenaOpen(x,z)){p.x=x;p.z=z;p.yaw=Math.atan2(-Math.cos(a+angle),-Math.sin(a+angle));break}}}
   if(p.think>now)continue;p.think=now+1800+r()*2600;
   if(blade){if(near&&Math.hypot(near.x-p.x,near.z-p.z)<2.6&&arenaSegmentOpen(p.x,p.z,near.x,near.z)&&r()<.7){p.shots++;claim(s,p,near,now);continue}if(rival&&dist<=2.6&&!p.guard&&arenaSegmentOpen(p.x,p.z,rival.x,rival.z)){p.yaw=Math.atan2(p.x-rival.x,p.z-rival.z);p.shots++;tag(s,p,rival,now,true)}continue}
@@ -76,24 +92,24 @@ function liveTick(s,now){
   if(h<(botMode(s.mode)?1:2)&&s.start&&now<s.start){s.start=0;s.end=0}
  }
  if(liveStatus(s,now)==='running'){
-  s.zones=(s.zones||[]).filter(z=>z.end>now);
+  s.zones=(s.zones||[]).filter(z=>z.end>now);for(const p of s.players)chargeGuard(p,now);
   if(wordMode(s.mode)&&!s.targets.length){for(let i=0;i<8;i++)s.targets.push(spawnWord(s,i,now));s.botAt=now}
   for(const p of s.players)if(p.respawn&&p.respawn<=now&&liveAwake(p,now))liveSpawn(s,p,now);
   botTick(s,now);
  }
 }
 function livePublic(s,now,p){
- const status=liveStatus(s,now),players=s.players.map(q=>({id:q.id,name:q.name,operator:q.operator,weapon:q.weapon,guard:!!q.guard,blinded:Math.max(0,(q.blinded||0)-now),utility:q.id===p?.id?(q.utility||newUtilities()):undefined,bot:q.bot,team:q.team,x:q.x,z:q.z,yaw:q.yaw,hp:q.hp,respawn:q.respawn,shield:q.shield,spawn:q.spawn,score:q.score,round:q.round,shots:q.shots,correct:q.correct,words:q.words,tags:q.tags,deaths:q.deaths,online:liveAwake(q,now)}));
+ const status=liveStatus(s,now),players=s.players.map(q=>({id:q.id,name:q.name,operator:q.operator,weapon:q.weapon,guard:!!q.guard,guardEnergy:Math.round(q.guardEnergy??100),blinded:Math.max(0,(q.blinded||0)-now),utility:q.id===p?.id?(q.utility||newUtilities()):undefined,bot:q.bot,team:q.team,x:q.x,z:q.z,yaw:q.yaw,hp:q.hp,respawn:q.respawn,shield:q.shield,spawn:q.spawn,score:q.score,round:q.round,shots:q.shots,correct:q.correct,words:q.words,tags:q.tags,deaths:q.deaths,online:liveAwake(q,now)}));
  players.sort((a,b)=>b.score-a.score||b.words-a.words||a.deaths-b.deaths||a.name.localeCompare(b.name));
  const teams=teamMode(s.mode)?TEAM_NAMES.map((name,team)=>({team,name,score:players.filter(q=>q.team===team).reduce((a,q)=>a+q.score,0),words:players.filter(q=>q.team===team).reduce((a,q)=>a+q.words,0)})):[];
  // The correct/incorrect flag is intentionally not sent.
- const targets=s.targets.map(({correct,...t})=>t);
+ const targets=s.targets.map(({correct,solution,...t})=>t);
  return {ok:true,room:s.id,mode:s.mode,pack:s.pack,pace:s.pace,status,now,start:s.start,end:s.end,remaining_ms:status==='waiting'?LIVE_MS:status==='countdown'?s.start-now:Math.max(0,s.end-now),players,events:s.events,targets,teams,zones:(s.zones||[]).filter(o=>o.end>now),me:p?.id,last_action:p?.action||0,last_result:p?.result||null,action_results:p?.results||[],active:players.filter(q=>q.online&&!q.bot).length,bots:players.filter(q=>q.online&&q.bot).length}
 }
 function liveMove(s,p,b,now){
  if(p.respawn)return;let x=Number(b.x),z=Number(b.z),yaw=Number(b.yaw),weapon=Number(b.weapon);
  if(Number.isInteger(weapon)&&weapon>=0&&weapon<=(3))p.weapon=weapon;
- p.guard=p.weapon===3&&b.guard===true;p.focus=p.weapon===1&&b.focus===true;
+ chargeGuard(p,now);p.guard=p.weapon===3&&b.guard===true;p.focus=p.weapon===1&&b.focus===true;
  if(Number.isFinite(yaw))p.yaw=liveAngle(yaw);
  if(!Number.isFinite(x)||!Number.isFinite(z))return;
  const dt=liveClamp((now-p.moveAt)/1000,.015,1.4),maxStep=4.8*s.pace*dt+.43,dx=x-p.x,dz=z-p.z,len=Math.hypot(dx,dz);if(len>maxStep){x=p.x+dx*maxStep/len;z=p.z+dz*maxStep/len}
@@ -113,7 +129,7 @@ function liveAction(s,p,a,now){
    let t=s.targets.find(x=>x.id===a.target);if(!t||t.ready>now){result.kind='claimed';return}
    if(Math.hypot(t.x-p.x,t.z-p.z)>(p.weapon===3?2.8:20)||!arenaSegmentOpen(p.x,p.z,t.x,t.z))return;
    if(p.weapon!==3&&smokeBetween(s,p.x,p.z,t.x,t.z,now)){result.kind='smoke';return}
-   let k=claim(s,p,t,now);result={seq:a.seq,ok:k==='word',kind:k,word:t.word,score:p.score,thai:WORDS.find(w=>w.word===t.word)?.thai};return
+   let k=claim(s,p,t,now);result={seq:a.seq,ok:k==='word',kind:k,word:t.word,score:p.score,thai:WORDS.find(w=>w.word===t.word)?.thai,solution:t.solution,task:t.task};return
   }
   const slash=a.kind==='slash';if((slash?p.weapon!==3:a.kind!=='shot'||p.weapon===3)||typeof a.target!=='string')return;
   let q=s.players.find(x=>x.id===a.target);if(!q||q.id===p.id)return;if(Math.hypot(q.x-p.x,q.z-p.z)>(slash?2.8:30)||!arenaSegmentOpen(p.x,p.z,q.x,q.z))return;

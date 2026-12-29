@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {ARENA,arenaOpen,arenaSegmentOpen} from './arena-layout.js';
-import {mergeRigid} from './models-v7.js?v=7.1';
-import {createAegis} from './operator-v8.js?v=9.0';
+import {mergeRigid} from './models-v7.js?v=10.0';
+import {createAegis} from './operator-v8.js?v=10.0';
 export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact}){
  const rangeStatics=scene.children.filter(o=>o!==camera&&o!==terrain&&o!==sky&&o!==mountains&&o!==targetRoot&&!o.isLight), saved=new Map();
  const arena=new T.Group(),remoteRoot=new T.Group();scene.add(arena,remoteRoot);arena.visible=false;
@@ -39,16 +39,19 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
  for(let x of [-11.8,11.8])for(let z of [-21,2]){cyl(arena,x,2.7,z,.07,.09,5.4,steel,10);box(arena,x,5.4,z,1,.18,.7,black);box(arena,x,5.28,z,.85,.055,.55,lightMaterial(),false)}
  function lightMaterial(){return new T.MeshBasicMaterial({color:0xffd8a0})}
  // Aegis character mesh uses a continuous articulated pose, not detached joint blocks.
+ // Original rail trim, weathered industrial surfaces and overhead lanterns.
+ const warmWood=pbr(mat(0x8a7256,.85),'wood'), darkWood=pbr(mat(0x524331,.9),'wood');
+ for(const b of ARENA.blocks){if(b.h<1.6)continue;for(let side of [-1,1]){for(let i=0;i<4;i++)box(arena,b.x+(i-1.5)*b.w*.19,b.h*.48,b.z+side*(b.d*.5+.014),b.w*.16,b.h*.57,.045,warmWood,false);box(arena,b.x,b.h*.79,b.z+side*(b.d*.5+.036),b.w*.83,.10,.067,darkWood,false)}}
  if(!software)mergeRigid(arena,o=>o.geometry.type==='BoxGeometry');
  const empty=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),avatarGeo=new T.CapsuleGeometry(.38,1.13,3,8),remotes=new Map();
  const sharedSphere=new T.SphereGeometry(1,software?10:18,software?7:12);
  function ell(parent,x,y,z,sx,sy,sz,m){const o=new T.Mesh(sharedSphere,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o}
  function joint(parent,x,y,z){let o=new T.Group();o.position.set(x,y,z);parent.add(o);return o}
  function createAvatar(data){
-   const root=joint(remoteRoot,data.x,0,data.z),model=createAegis(root,{female:data.operator==='female',team:data.team,software});
+   const root=joint(remoteRoot,data.x,0,data.z),model=createAegis(root,{female:data.operator==='female',team:data.team,software});model.root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});let shadow=contact(root,0,0,.47,.31);
    const hitBox=new T.Mesh(avatarGeo,empty);hitBox.position.set(0,.965,0);hitBox.userData.livePlayer=data.id;root.add(hitBox);
    const label=document.createElement('div');label.className='player-label'+(data.team===0?' team-azure':data.team===1?' team-ember':'');label.append(document.createTextNode(data.name));const health=document.createElement('i'),hbar=document.createElement('b');health.append(hbar);label.append(health);document.getElementById('playerLabels').append(label);
-   root.rotation.y=data.yaw;return {root,model,slashTime:0,hitBox,label,hbar,health,desired:new T.Vector3(data.x,0,data.z),yaw:data.yaw,data,phase:0,flashTime:0,poseAt:-1}
+   root.rotation.y=data.yaw;return {root,model,shadow,fallAt:0,slashTime:0,hitBox,label,hbar,health,desired:new T.Vector3(data.x,0,data.z),yaw:data.yaw,data,phase:0,flashTime:0,poseAt:-1}
  }
  const zoneRoot=joint(arena,0,0,0),zones=new Map(),sphere=new T.SphereGeometry(1,software?10:16,software?6:10),ringGeo=new T.RingGeometry(.88,1,32),cloudPlane=new T.PlaneGeometry(3.8,3.8);
  const cloud=(()=>{let canvas=document.createElement('canvas');canvas.width=canvas.height=192;let ctx=canvas.getContext('2d');for(let i=0;i<24;i++){let a=i*2.39996,rad=22+(i%5)*9,x=96+Math.cos(a)*rad,y=96+Math.sin(a)*rad,sz=37+(i%4)*7,gradient=ctx.createRadialGradient(x,y,0,x,y,sz);gradient.addColorStop(0,'rgba(157,174,183,.48)');gradient.addColorStop(.4,'rgba(137,157,170,.30)');gradient.addColorStop(1,'rgba(130,148,161,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,192,192)}let t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;return t})();
@@ -56,11 +59,14 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
  function zoneFrame(clock){let now=performance.now();for(const o of zones.values()){let t=Math.max(0,Math.min(1,(o.until-now)/o.life));o.root.visible=t>0;if(o.z.type==='smoke'){o.meshes.forEach((m,i)=>{m.material.opacity=Math.min(.92,t*2);m.position.y=.65+(i%4)*.51+Math.sin(clock*.9+i)*.14;m.quaternion.copy(camera.quaternion)})}else{o.meshes[0].scale.setScalar((1-t)*3.7+.3);o.meshes[0].material.opacity=t*.85;o.meshes[1].scale.setScalar(.4+(1-t)*1.45);o.meshes[1].material.opacity=t*.55;if(o.light)o.light.intensity=t*t*28}}}
  // Each shared target is a lightweight physical board with texture text, not a floating DOM label.
  const wordRoot=joint(arena,0,0,0),words=new Map(),boardGeo=new T.PlaneGeometry(2.35,1.34),boardRayGeo=new T.PlaneGeometry(2.5,1.48),boardMaterial=mat(0x203c45,.65),pedestal=mat(0x42595e,.62);
- function wordTexture(t){let c=document.createElement('canvas');c.width=512;c.height=288;let g=c.getContext('2d');g.fillStyle='#102931';g.fillRect(0,0,512,288);g.strokeStyle='#79d6bf';g.lineWidth=6;g.strokeRect(8,8,496,272);
-   g.fillStyle='#79d6bf';g.font='bold 22px system-ui';g.textAlign='center';g.fillText('MATCH?  •  '+t.level,256,39);
-   let en=t.word;g.font='900 72px system-ui';while(g.measureText(en).width>450)g.font='900 '+(parseInt(g.font.match(/\d+px/)[0])-3)+'px system-ui';g.fillStyle='#fff7e5';g.fillText(en,256,118);
-   g.strokeStyle='#527b7f';g.beginPath();g.moveTo(35,144);g.lineTo(477,144);g.stroke();g.fillStyle='#d8e4df';let size=52;g.font='bold '+size+'px system-ui, sans-serif';while(g.measureText(t.thai).width>466&&size>13){size-=2;g.font='bold '+size+'px system-ui, sans-serif'}g.fillText(t.thai,256,207);
-   g.fillStyle='#8bb6af';g.font='bold 17px system-ui';g.fillText('WORDRANGE  •  SHARED TARGET',256,260);let tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;return tx;
+ const boardStyles={match:['TRANSLATION / แปลคำ','#7fe4d0'],reverse:['TH → EN / แปลเป็นอังกฤษ','#a8cbff'],spelling:['SPELLING / สะกดคำ','#ffd48b'],sentence:['FILL IN / เติมประโยค','#c8b5ff'],synonym:['SYNONYM / คำใกล้เคียง','#9de39a'],antonym:['ANTONYM / คำตรงข้าม','#ffb0a4'],listen:['LISTEN / ฟังเสียง','#e7bcff']};
+ function wordTexture(t){let c=document.createElement('canvas');c.width=768;c.height=438;let g=c.getContext('2d'),[title,color]=boardStyles[t.task||'match']||boardStyles.match;let grad=g.createLinearGradient(0,0,0,438);grad.addColorStop(0,'#18333f');grad.addColorStop(1,'#0a1d25');g.fillStyle=grad;g.fillRect(0,0,768,438);g.strokeStyle=color;g.lineWidth=8;g.strokeRect(9,9,750,420);g.fillStyle=color;g.fillRect(12,12,744,62);g.fillStyle='#10252e';g.font='900 30px system-ui';g.textAlign='center';g.fillText(title+'  ·  '+t.level,384,53);
+   function fit(str,y,max=690,size=74){g.font='800 '+size+'px system-ui, sans-serif';while(g.measureText(str).width>max&&size>26){size-=2;g.font='800 '+size+'px system-ui, sans-serif'}g.fillText(str,384,y)}
+   function wrap(str,y){let words=str.split(' '),out=[],line='';g.font='800 40px system-ui';for(let w of words){if(g.measureText(line+' '+w).width>660&&line){out.push(line);line=w}else line+=(line?' ':'')+w}if(line)out.push(line);out.slice(0,3).forEach((l,i)=>fit(l,y+i*43,690,40))}
+   g.fillStyle='#fff9e9';if(t.task==='sentence')wrap(t.question,125);else fit(t.question||t.word,168,690,t.task==='listen'?56:78);
+   g.strokeStyle='#426773';g.lineWidth=3;g.beginPath();g.moveTo(46,259);g.lineTo(722,259);g.stroke();if(t.hint){g.fillStyle='#aac2ba';fit(t.hint,243,670,34)}
+   g.fillStyle='#f7f8f2';fit(t.answer||t.thai,338,692,69);g.fillStyle=color;g.font='bold 23px system-ui';g.fillText(t.task==='listen'?'AIM + LISTEN (L)  •  เล็งแล้วฟัง':'IS THIS CORRECT?  •  ยิงเฉพาะข้อที่ถูก',384,398);
+   let tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;return tx;
  }
  function createWord(t){let root=joint(wordRoot,t.x,0,t.z),board=joint(root,0,1.50,0);
   ell(root,0,.09,0,.43,.105,.37,pedestal);cyl(root,0,.63,0,.059,.09,1.12,pedestal,8,false);box(board,0,0,0,2.5,1.48,.10,boardMaterial,false);
@@ -75,7 +81,7 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
  function toggleFight(v){if(v===isFight)return;isFight=v;arena.visible=v;targetRoot.visible=!v;if(v){for(let o of rangeStatics){saved.set(o,o.visible);o.visible=false}}else{for(let [o,visible] of saved)o.visible=visible;saved.clear()}}
  function clear(){for(const r of remotes.values()){remoteRoot.remove(r.root);r.label.remove()}remotes.clear();clearWords();syncZones({zones:[]});toggleFight(false)}
  function sync(state,self){if(!state)return;syncWords(state);syncZones(state);let seen=new Set();for(const p of state.players){if(p.id===self)continue;seen.add(p.id);let r=remotes.get(p.id);if(!r){r=createAvatar(p);remotes.set(p.id,r)}
-   if(r.data.spawn!==p.spawn)r.root.position.set(p.x,0,p.z);r.desired.set(p.x,0,p.z);r.yaw=p.yaw;r.data=p;r.root.visible=p.online&&!p.respawn;r.label.style.opacity=p.online?'1':'0';r.hbar.style.width=p.hp+'%';r.health.hidden=state.mode==='race';
+   if(r.data.spawn!==p.spawn){r.root.position.set(p.x,0,p.z);r.fallAt=0;r.model.root.rotation.set(0,0,0);r.model.root.position.y=0}if(p.respawn&&!r.data.respawn)r.fallAt=performance.now();r.desired.set(p.x,0,p.z);r.yaw=p.yaw;r.data=p;r.root.visible=p.online&&(!p.respawn||r.fallAt&&performance.now()-r.fallAt<1250);r.label.style.opacity=p.online?'1':'0';r.hbar.style.width=p.hp+'%';r.health.hidden=state.mode==='race';
  }
  for(const [id,r] of remotes){if(!seen.has(id)){remoteRoot.remove(r.root);r.label.remove();remotes.delete(id)}}
  }
@@ -83,11 +89,12 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
  const projected=new T.Vector3();
  function frame(dt,x,z,clock){zoneFrame(clock);const labelRects=[];for(const w of words.values()){w.board.rotation.y=Math.atan2(x-w.root.position.x,z-w.root.position.z);w.board.position.y=1.50+Math.sin(clock*1.8+w.data.slot)*.035;let a=Math.min(1,(performance.now()-w.born)/280);w.board.scale.setScalar(.45+.55*a)}for(const r of remotes.values()){
    let dist=r.root.position.distanceTo(r.desired);r.root.position.lerp(r.desired,Math.min(1,dt*10));const turn=Math.atan2(Math.sin(r.yaw-r.root.rotation.y),Math.cos(r.yaw-r.root.rotation.y));r.root.rotation.y+=turn*Math.min(1,dt*11);
+   if(r.data.respawn){let t=Math.min(1,(performance.now()-r.fallAt)/650);r.model.root.rotation.x=-Math.PI*.49*t*t;r.model.root.rotation.z=.13*t;r.model.root.position.y=.22*t;r.root.visible=!!r.fallAt&&performance.now()-r.fallAt<1250; r.label.classList.remove('active');continue}
    let move=Math.min(1,dist*4);r.phase+=dt*(4+move*8);r.slashTime=Math.max(0,r.slashTime-dt);r.flashTime=Math.max(0,r.flashTime-dt);
    if(r.root.visible&&clock-r.poseAt>(software?.065:.032)){r.poseAt=clock;r.model.pose({move,phase:r.phase,weapon:r.data.weapon,guard:r.data.guard,slash:r.slashTime/.36,flash:r.flashTime})}
    projected.copy(r.root.position);projected.y=2.08;projected.project(camera);const mobile=matchMedia('(pointer:coarse),(max-width:800px),(max-height:520px)').matches;const sx=(projected.x*.5+.5)*innerWidth,sy=(-projected.y*.5+.5)*innerHeight;const reserved=mobile?(innerHeight>innerWidth?165:85):90;let vis=r.root.visible&&sx>16&&sx<innerWidth-16&&sy>reserved&&sy<innerHeight-100&&Math.abs(projected.x)<.98&&Math.abs(projected.y)<.96&&projected.z<1&&(!isFight||arenaSegmentOpen(x,z,r.root.position.x,r.root.position.z));if(vis){vis=!labelRects.some(([lx,ly])=>Math.abs(lx-sx)<105&&Math.abs(ly-sy)<26);if(vis)labelRects.push([sx,sy])}r.label.classList.toggle('active',vis&&(!document.querySelector('.live-panel.expanded')));if(vis){r.label.style.left=(projected.x*.5+.5)*100+'%';r.label.style.top=(-projected.y*.5+.5)*100+'%'}
  }}
- function hitObjects(){return [...remotes.values()].filter(r=>r.root.visible).map(r=>r.hitBox)}
+ function hitObjects(){return [...remotes.values()].filter(r=>r.root.visible&&!r.data.respawn).map(r=>r.hitBox)}
  function canMove(x,z){return arenaOpen(x,z)}
  return {sync,clear,toggleFight,frame,fire,canMove,hitObjects,wordHits,words,find:id=>remotes.get(id),remotes};
 }

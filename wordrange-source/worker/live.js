@@ -72,7 +72,7 @@ function addBots(s,now){if(!botMode(s.mode))return;let humans=liveHumans(s,now).
   let id='bot-'+i;if(s.players.some(p=>p.id===id))continue;
   s.players.push(makePlayer(s,now,{id,name:['BOT Nova','BOT Echo','BOT Orion'][i],operator:i%2?'female':'male',weapon:i===2?3:i,bot:true}));
  }}
-function botTick(s,now){if(!botMode(s.mode)||now-s.botAt<550)return;let dt=liveClamp((now-s.botAt)/1000,.1,1);s.botAt=now;let r=seeded(s.id+'-bots-'+Math.floor(now/500));
+function botTick(s,now){if(!botMode(s.mode)||now-s.botAt<160)return;let dt=liveClamp((now-s.botAt)/1000,.1,1);s.botAt=now;let r=seeded(s.id+'-bots-'+Math.floor(now/500));
  for(const p of s.players){if(!p.bot||p.respawn)continue;
   let targets=s.targets.filter(t=>t.ready<=now&&t.correct),near=targets.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]; let opponents=s.players.filter(q=>q.id!==p.id&&liveAwake(q,now)&&!q.respawn&&q.shield<=now&&(!teamMode(s.mode)||p.team!==q.team));
   const blade=p.weapon===3;const rival=blade?opponents.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]:null;

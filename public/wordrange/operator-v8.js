@@ -3,19 +3,21 @@ import {sculpt,bevel,createVanguard,mergeRigid} from './models-v7.js?v=7.1';
 // Original "Aegis" operators. Continuous tailored sleeves and trousers deform along
 // explicit shoulder/elbow/hand and hip/knee/foot points in both renderers.
 const V=(x,y,z)=>new T.Vector3(x,y,z);
-const mat=(color,roughness=.62,metalness=.05)=>new T.MeshStandardMaterial({color,roughness,metalness});
+let fabricMap,metalMap,lowDetail=false;
+function grain(kind){if(kind==='cloth'&&fabricMap)return fabricMap;if(kind==='metal'&&metalMap)return metalMap;let c=document.createElement('canvas');c.width=c.height=128;let g=c.getContext('2d'),image=g.createImageData(128,128),seed=kind==='cloth'?19:42;for(let y=0;y<128;y++)for(let x=0;x<128;x++){seed=(seed*1664525+1013904223)>>>0;let n=(seed>>>24)/255,weave=kind==='cloth'?((x%4===0||y%4===0)?-22:0):Math.sin(x*.18)*6,v=Math.max(0,Math.min(255,218+weave+n*37-((x+y)%19===0?14:0))),k=(y*128+x)*4;image.data.set([v,v,v,255],k)}g.putImageData(image,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;if(kind==='cloth')fabricMap=t;else metalMap=t;return t}
+const mat=(color,roughness=.62,metalness=.05)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness});if(roughness>.79||metalness>.28){const t=grain(roughness>.79?'cloth':'metal');m.map=t;m.bumpMap=t;m.bumpScale=roughness>.79?.012:.003}return m};
 const mesh=(p,g,m,x=0,y=0,z=0)=>{let o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
-function ell(p,m,x,y,z,rx,ry,rz,steps=16){let o=mesh(p,new T.SphereGeometry(1,steps,10),m,x,y,z);o.scale.set(rx,ry,rz);return o}
+function ell(p,m,x,y,z,rx,ry,rz,steps=16){let o=mesh(p,new T.SphereGeometry(1,lowDetail?Math.min(steps,12):steps,lowDetail?7:10),m,x,y,z);o.scale.set(rx,ry,rz);return o}
 function group(p,x=0,y=0,z=0){let o=new T.Group();o.position.set(x,y,z);p.add(o);return o}
 function shell(p,m,rings,steps=20){return mesh(p,sculpt(rings,steps),m)}
 function ribbon(p,m,points,width){let a=[];for(let i=0;i<points.length;i++){const [x,y,z]=points[i];a.push(x-width/2,y,z,x+width/2,y,z)}let idx=[];for(let i=0;i<points.length-1;i++)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setIndex(idx);g.computeVertexNormals();return mesh(p,g,m)}
 function limb(p,m,radii,steps=12){
- const n=radii.length,geo=new T.BufferGeometry(),arr=new Float32Array(n*steps*3),indices=[];for(let i=0;i<n-1;i++)for(let j=0;j<steps;j++){let a=i*steps+j,b=i*steps+(j+1)%steps,c=a+steps,d=b+steps;indices.push(a,b,c,b,d,c)}geo.setIndex(indices);const attr=new T.BufferAttribute(arr,3);attr.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr);const o=mesh(p,geo,m);o.frustumCulled=false;
+ const n=radii.length,geo=new T.BufferGeometry(),arr=new Float32Array(n*steps*3),indices=[],uv=[];for(let i=0;i<n;i++)for(let j=0;j<steps;j++)uv.push(j/steps,i/(n-1));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));for(let i=0;i<n-1;i++)for(let j=0;j<steps;j++){let a=i*steps+j,b=i*steps+(j+1)%steps,c=a+steps,d=b+steps;indices.push(a,b,c,b,d,c)}geo.setIndex(indices);const attr=new T.BufferAttribute(arr,3);attr.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr);const o=mesh(p,geo,m);o.frustumCulled=false;
  return {mesh:o,update(A,B,C){const centers=[];for(let i=0;i<n;i++){let t=i/(n-1);let q=t<.5?A.clone().lerp(B,t*2):B.clone().lerp(C,(t-.5)*2);if(i===Math.floor(n/2))q=A.clone().lerp(B,.88).lerp(B.clone().lerp(C,.12),.5);centers.push(q)}for(let i=0;i<n;i++){let tang=centers[Math.min(n-1,i+1)].clone().sub(centers[Math.max(0,i-1)]).normalize(),u=V(1,0,0);if(Math.abs(tang.dot(u))>.9)u=V(0,0,1);u.addScaledVector(tang,-u.dot(tang)).normalize();let v=new T.Vector3().crossVectors(tang,u);for(let j=0;j<steps;j++){let a=j/steps*Math.PI*2,r=radii[i],pt=centers[i].clone().addScaledVector(u,Math.cos(a)*r).addScaledVector(v,Math.sin(a)*r*.87),k=(i*steps+j)*3;arr[k]=pt.x;arr[k+1]=pt.y;arr[k+2]=pt.z}}attr.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere()}}
 }
 export function createAegis(parent,{female=false,team=null,software=false}={}){
- const root=group(parent),w=female?.91:1.045,cloth=mat(female?0x263e58:0x263b46,.84),armor=mat(female?0x667e9a:0x536c78,.36,.46),carbon=mat(0x182631,.87),trim=mat(0xa9bec6,.36,.55),accent=mat(team===0?0x50caff:team===1?0xff795f:female?0x61e5d2:0xf5bf69,.36,.34),skin=mat(female?0xd5a185:0xc69b78,.77),hair=mat(female?0x32283f:0x303039,.75),visor=mat(0x172d3e,.20,.62),lit=new T.MeshBasicMaterial({color:accent.color}),both=accent.clone();both.side=T.DoubleSide;cloth.side=T.DoubleSide;
- const trunk=group(root);trunk.scale.x=w;
+ lowDetail=software;const root=group(parent),w=female?.91:1.045,cloth=mat(female?0x464f53:0x555b46,.87),armor=mat(female?0x3b5359:0x4f5143,.49,.28),carbon=mat(0x242a28,.9),trim=mat(0x9b9b88,.43,.42),accent=mat(team===0?0x50caff:team===1?0xff795f:female?0x61e5d2:0xf5bf69,.36,.34),skin=mat(female?0xd5a185:0xc69b78,.77),hair=mat(female?0x32283f:0x303039,.75),visor=mat(0x172d3e,.20,.62),lit=new T.MeshBasicMaterial({color:accent.color}),both=accent.clone();both.side=T.DoubleSide;cloth.side=T.DoubleSide;
+ const trunk=group(root);trunk.scale.x=w;const webbing=mat(female?0x7c8b80:0x93856c,.88),edge=mat(0x666d59,.87);webbing.side=T.DoubleSide;
  shell(trunk,cloth,[[.74,.04,.055],[.79,.17,.113],[.85,.195,.135],[.93,.179,.119],[1.02,.154,.116],[1.12,.168,.135],[1.25,.218,.143],[1.39,.242,.129],[1.46,.20,.104],[1.50,.11,.078],[1.54,.066,.065]]);
  // Tapered cuirass, raised chest flutes, high collar and flowing panel seams.
  shell(trunk,armor,[[1.023,.157,.123],[1.09,.178,.14],[1.19,.205,.157],[1.31,.235,.161],[1.39,.233,.14],[1.44,.195,.115],[1.46,.11,.083]],24);
@@ -25,38 +27,44 @@ export function createAegis(parent,{female=false,team=null,software=false}={}){
   for(let i=0;i<3;i++){let r=ell(trunk,carbon,s*.115,1.075+i*.046,-.135-i*.009,.072,.021,.018,12);r.rotation.z=-s*.14}
   let hip=ell(trunk,armor,s*.167,.833,-.03,.062,.104,.112);hip.rotation.z=s*.15;
  }
- shell(trunk,carbon,[[.886,.182,.132],[.901,.186,.137],[.933,.181,.13]],18);
+ for(let s of [-1,1]){
+  ribbon(trunk,webbing,[[s*.150,1.43,-.106],[s*.164,1.36,-.156],[s*.146,1.24,-.175],[s*.120,1.16,-.161]],.038);
+  const buckle=bevel(trunk,carbon,s*.147,1.245,-.179,.044,.048,.016,.004);buckle.rotation.z=s*.12;
+  let pouch=bevel(trunk,webbing,s*.107,1.045,-.153,.103,.13,.064,.012);pouch.rotation.y=s*.18;
+  bevel(trunk,edge,s*.107,1.096,-.193,.111,.026,.015,.004);
+  let strap=ell(trunk,webbing,s*.178,1.27,.087,.026,.155,.040);strap.rotation.z=s*.14;
+  let side=bevel(trunk,carbon,s*.187,.935,.041,.064,.10,.118,.012);side.rotation.y=s*.15;
+ }shell(trunk,carbon,[[.886,.182,.132],[.901,.186,.137],[.933,.181,.13]],18);
  bevel(trunk,trim,0,.908,-.139,.081,.044,.02,.005);
  bevel(trunk,accent,0,1.285,-.198,.038,.090,.012,.004);
- let back=ell(trunk,armor,0,1.29,.128,.173,.20,.062);back.rotation.x=-.05;
+ let back=ell(trunk,armor,0,1.29,.128,.173,.20,.074);back.rotation.x=-.05;bevel(trunk,webbing,0,1.29,.194,.184,.181,.057,.016);for(let j=0;j<3;j++)bevel(trunk,carbon,0,1.23+j*.047,.234,.167,.015,.013,.003);
  ribbon(trunk,both,[[-.12,1.405,.176],[0,1.367,.194],[.12,1.405,.176]],.023);
  shell(trunk,carbon,[[1.47,.103,.085],[1.515,.098,.084],[1.565,.077,.075]],18);
  // Stylized human jaw under a sculpted helmet and broad wrap-around visor.
- shell(trunk,skin,[[1.555,.014,.02,-.025],[1.58,.052,.065,-.018],[1.63,.088,.088,-.010],[1.69,.106,.101],[1.77,.108,.108],[1.84,.080,.091],[1.88,.008,.01]],24);
+ shell(trunk,carbon,[[1.555,.014,.02,-.025],[1.58,.052,.065,-.018],[1.63,.088,.088,-.010],[1.69,.106,.101],[1.77,.108,.108],[1.84,.080,.091],[1.88,.008,.01]],24);
  shell(trunk,armor,[[1.69,.109,.105,.018],[1.74,.119,.115,.012],[1.80,.12,.116,.009],[1.85,.091,.092,.012],[1.895,.044,.047,.014],[1.906,.001,.001,.014]],24);
  let glass=ell(trunk,visor,0,1.735,-.080,.111,.046,.054,24);glass.rotation.x=-.09;
- let gleam=ell(trunk,lit,0,1.751,-.127,.092,.008,.009,20);gleam.rotation.x=-.05;
+ let gleam=ell(trunk,trim,0,1.751,-.127,.092,.005,.009,20);gleam.rotation.x=-.05;
  for(const s of [-1,1]){
   ell(trunk,carbon,s*.107,1.723,.008,.029,.056,.041);
   ell(trunk,accent,s*.125,1.724,.006,.014,.026,.025);
-  let jaw=ell(trunk,armor,s*.069,1.631,-.025,.044,.049,.058);jaw.rotation.z=s*.32;
+  let jaw=ell(trunk,armor,s*.091,1.642,.003,.023,.069,.068);jaw.rotation.z=s*.10;
  }
- ell(trunk,skin,0,1.681,-.105,.018,.027,.017);
- let mouth=ell(trunk,mat(0x83584d),0,1.621,-.077,.030,.006,.008,10);
+ shell(trunk,carbon,[[1.565,.044,.054,-.015],[1.61,.087,.088,-.025],[1.67,.108,.104,-.019],[1.705,.11,.10,-.008]],24);let mask=ell(trunk,carbon,0,1.655,-.082,.09,.056,.04,20);for(let i=0;i<3;i++)ell(trunk,trim,0,1.63+i*.012,-.119,.033,.003,.004,10);
  if(female){
-  for(let i=0;i<5;i++){let q=ell(trunk,hair,-.070+i*.035,1.836,-.079,.027,.048,.044,12);q.rotation.z=-.44}
+  
   let pony=ell(trunk,hair,.045,1.65,.155,.063,.15,.065);pony.rotation.z=-.25;
   ell(trunk,accent,.022,1.763,.14,.047,.027,.041)
  }else{let crest=ell(trunk,carbon,0,1.87,.009,.057,.045,.086);crest.rotation.x=.12}
  const arms=[],legs=[],limbParent=root;
  for(const s of [-1,1]){
   let arm=limb(limbParent,cloth,[.055,.077,.08,.065,.059,.063,.065,.051,.04]),pad=ell(limbParent,armor,0,0,0,.088,.105,.084),guard=ell(limbParent,armor,0,0,0,.058,.12,.053),hand=group(limbParent);
-  ell(hand,carbon,0,0,0,.047,.067,.043);ell(hand,armor,0,-.002,.027,.035,.045,.014);
+  ell(hand,carbon,0,0,0,.047,.067,.043);ell(hand,armor,0,-.002,.027,.035,.045,.014);for(let i=0;i<3;i++)ell(hand,webbing,-.022+i*.022,-.013,.038,.009,.016,.006,8);
   for(let i=0;i<3;i++){let finger=ell(hand,carbon,-.024+i*.024,-.035,-.014,.012,.032,.014,8);finger.rotation.x=-.65}
   arms.push({s,arm,pad,guard,hand});
   let leg=limb(limbParent,cloth,[.079,.104,.109,.090,.069,.074,.080,.061,.045]),knee=ell(limbParent,armor,0,0,0,.070,.089,.05),shin=ell(limbParent,armor,0,0,0,.064,.125,.044),boot=group(limbParent);
   ell(boot,carbon,0,.06,-.040,.078,.070,.132);ell(boot,armor,0,.115,.006,.068,.095,.071);
-  ell(boot,carbon,0,.012,-.042,.080,.021,.137);ell(boot,trim,0,.061,-.144,.059,.036,.024);
+  ell(boot,carbon,0,.012,-.042,.080,.021,.137);for(let j=0;j<3;j++)bevel(boot,edge,0,.115+j*.013,-.070+j*.013,.077,.008,.018,.002);ell(boot,trim,0,.061,-.144,.059,.036,.024);
   legs.push({s,leg,knee,shin,boot})
  }
  const prop=group(root,.10,1.246,-.27),weapons=[];

@@ -1,12 +1,12 @@
 import * as T from './vendor/three.module.min.js';
-import {applySurface,glowTexture,dustTexture} from './materials-v10.js?v=11.0';
+import {applySurface,glowTexture,dustTexture} from './materials-v10.js?v=11.1';
 import {WORDS} from './words.js';
 import {PACKS,packWords} from './packs.js';
-import {makeLiveWorld} from './live-world.js?v=11.0';
+import {makeLiveWorld} from './live-world.js?v=11.1';
 import {ARENA,arenaSegmentOpen} from './arena-layout.js';
-import {SoftwareRenderer} from './software.js?v=11.0';
-import {createAegis} from './operator-v8.js?v=11.0';
-import {createVanguard,sleeveBetween,bevel,mergeRigid} from './models-v7.js?v=11.0';
+import {SoftwareRenderer} from './software.js?v=11.1';
+import {createAegis} from './operator-v8.js?v=11.1';
+import {createVanguard,sleeveBetween,bevel,mergeRigid} from './models-v7.js?v=11.1';
 const $=id=>document.getElementById(id), canvas=$('scene'), clamp=(v,min,max)=>Math.max(min,Math.min(max,v)), lerp=(a,b,t)=>a+(b-a)*t;
 const rng=(()=>{let a=92371;return()=>{a=(a*1664525+1013904223)>>>0;return a/4294967296}})();
 const random=(a,b)=>a+(b-a)*rng(), shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -296,6 +296,7 @@ function updateAutoSpeech(now,force=false){
  if(!force&&now-autoChanged<240)return;
  if(key!==autoKey){autoKey=key;autoDue=now}
  if(force||now>=autoDue&&now-manualAudioAt>1250&&(spokenAudio.paused||spokenAudio.ended)&&!synth?.speaking){playPrompt(p,force)}
+ const countdown=(!spokenAudio.paused&&!spokenAudio.ended)||synth?.speaking?'♪ Playing':'↻ '+Math.max(0,Math.ceil((autoDue-now)/1000))+'s · L';if($('replay').textContent!==countdown)$('replay').textContent=countdown
 }
 
 function showFeedback(text,bad=false,secs=1.1){const el=$('feedback');el.textContent=text;el.classList.toggle('bad',bad);el.classList.add('show');feedbackUntil=clock+secs}
@@ -343,7 +344,7 @@ function updateLivePrompt(){if(!liveSession||!liveState)return;let me=liveSelf()
  $('progressPrompt').textContent=formatTime(Math.max(0,liveDeadline-now));$('question').textContent=me?.respawn?'Respawning…':liveState.mode==='fight'?'ALPINE ARENA':isBattle()?'MIXED LANGUAGE CHALLENGES':'MATCH THE WORD PAIR';
  $('instruction').textContent=me?.respawn?'เกิดใหม่โดยอัตโนมัติ':liveState.mode==='fight'?'ยิงคู่แข่ง · Highest eliminations wins':(isBattle()?'โจทย์สุ่ม 7 แบบ · ตอบถูก +100 · คู่แข่ง +50':'ยิงคู่ศัพท์ที่แปลตรงกัน +100')+' · '+(PACKS.find(p=>p.id===liveState.pack)?.en||'All words');
  if((isBattle()||liveState.mode==='race')&&!me?.respawn){const aim=activeAudioBoard||focusedWord();if(aim){let types={match:'แปลคำ',reverse:'ไทย → EN',spelling:'สะกดคำ',sentence:'เติมประโยค',synonym:'คำเหมือน',antonym:'คำตรงข้าม',listen:'ฟังเสียง'};$('question').textContent=aim.question||aim.word;$('instruction').textContent=(types[aim.task]||'คำแปล')+' · '+(aim.hint?aim.hint+' · ':'')+(aim.answer||aim.thai)+' · +100';}}
- $('replay').hidden=liveState.mode==='fight';$('replay').textContent=activeAudioBoard?'▶ Replay · L':'▶ Listen · L';$('progressBar').style.width=clamp(isFighting()?me?.hp||0:(liveDeadline-now)/180000*100,0,100)+'%';
+ $('replay').hidden=liveState.mode==='fight';if(!activeAudioBoard)$('replay').textContent='▶ Listen · L';$('progressBar').style.width=clamp(isFighting()?me?.hp||0:(liveDeadline-now)/180000*100,0,100)+'%';
 }
 const radar=$('radarCanvas').getContext('2d');
 function drawRadar(){if(!liveState||!liveSession||!radar)return;let w=128,h=144;radar.clearRect(0,0,w,h);radar.fillStyle='#0d222d';radar.fillRect(0,0,w,h);let point=(x,z)=>[(x-ARENA.minX)/(ARENA.maxX-ARENA.minX)*w,(z-ARENA.minZ)/(ARENA.maxZ-ARENA.minZ)*h];radar.fillStyle='#50646a';for(const b of ARENA.blocks){const [x,z]=point(b.x-b.w/2,b.z-b.d/2);radar.fillRect(x,z,b.w/26*w,b.d/29*h)}for(const t of liveState.targets||[]){let [x,z]=point(t.x,t.z);radar.fillStyle='#f0cb7a';radar.beginPath();radar.arc(x,z,3.1,0,Math.PI*2);radar.fill()}const [x,z]=point(playerX,playerZ);radar.fillStyle='#9df8db';radar.save();radar.translate(x,z);radar.rotate(-yaw);radar.beginPath();radar.moveTo(0,-6);radar.lineTo(4,5);radar.lineTo(-4,5);radar.closePath();radar.fill();radar.restore()}

@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/wordrange-api/:path*",
+      "destination": "https://wordrange-english-academy.enjoyablefoxglove4096.chatgpt.site/api/:path*"
+    }
+  ]
+}

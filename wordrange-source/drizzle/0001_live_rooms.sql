@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS live_rooms (
+ mode TEXT PRIMARY KEY NOT NULL,
+ revision INTEGER NOT NULL DEFAULT 0,
+ state_json TEXT NOT NULL,
+ updated_at INTEGER NOT NULL
+);

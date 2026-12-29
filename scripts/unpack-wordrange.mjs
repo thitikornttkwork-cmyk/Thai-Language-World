@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+const dir='wordrange-source/media';
+const parts=fs.readdirSync(dir).filter(p=>/^part-\d\d$/.test(p)).sort();
+if(parts.length!==13)throw Error('WordRange media parts incomplete');
+const archive=Buffer.concat(parts.map(p=>fs.readFileSync(path.join(dir,p))));
+if(crypto.createHash('sha256').update(archive).digest('hex')!=='86e3f6d8bf264bf06c45e99e6d71eaae09600cda0abf79e7f098e7d764fc3121')throw Error('WordRange media checksum mismatch');
+fs.mkdirSync('public/wordrange',{recursive:true});
+const r=spawnSync('tar',['-xzf','-','-C','public/wordrange'],{input:archive,stdio:['pipe','inherit','inherit']});
+if(r.error||r.status!==0)throw Error('WordRange media extraction failed: '+(r.error||r.status));
+console.log('WordRange: media restored and verified');

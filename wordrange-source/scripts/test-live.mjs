@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';import worker from '../dist/server/index.js';import {localDb} from './local-db.mjs';import {WORDS} from '../dist/words.js';
+const DB=localDb();let now=1798512000000;Date.now=()=>now;
+async function api(path,body,status=200){let r=await worker.fetch(new Request('https://range.test/api/live/'+path,{method:'POST',body:JSON.stringify(body)}),{DB});let d=await r.json();assert.equal(r.status,status,JSON.stringify(d));return d}
+const session=a=>({mode:a.mode,room:a.room,id:a.me,token:a.token}),time=ms=>now+=ms;
+async function fixture(mode,fn){let row=await DB.prepare('SELECT * FROM live_rooms WHERE mode=?').bind(mode).first(),s=JSON.parse(row.state_json);fn(s);await DB.prepare('UPDATE live_rooms SET state_json=? WHERE mode=?').bind(JSON.stringify(s),mode).run()}
+async function sync(a,extra={}){return api('sync',{...session(a),...extra})}
+const a=await api('join',{mode:'race',name:'AtlasQA',operator:'male',pack:'daily',pace:1.2}),b=await api('join',{mode:'race',name:'LyraQA',operator:'female',pack:'academic',pace:.8});
+assert.equal(a.room,b.room);assert.equal(a.status,'waiting');assert.equal(b.status,'countdown');assert.equal(b.pack,'daily');assert.equal(b.pace,1.2);assert.equal(b.active,2);assert.equal(b.bots,0);
+time(5200);let aa=await sync(a),bb=await sync(b);assert.equal(aa.status,'running');assert.equal(aa.targets.length,8);assert.deepEqual(aa.targets,bb.targets);assert.ok(!('correct' in aa.targets[0]));
+let t=aa.targets.find(t=>WORDS.find(w=>w.word===t.word).thai===t.thai);assert.ok(t);
+await fixture('race',s=>{for(const p of s.players){p.x=t.x;p.z=t.z;p.seen=now;p.moveAt=now}let x=s.targets.find(x=>x.id===t.id);x.ready=0});
+time(800);let action={kind:'word',target:t.id,seq:1};const [x,y]=await Promise.all([sync(a,{action}),sync(b,{action})]);assert.equal([x.last_result.kind,y.last_result.kind].filter(x=>x==='word').length,1);assert.equal([x.last_result.kind,y.last_result.kind].filter(x=>x==='claimed').length,1);let final=await sync(a);assert.equal(final.players.reduce((s,p)=>s+p.score,0),100);assert.ok(!final.targets.some(q=>q.id===t.id));assert.equal(final.targets.length,8);assert.deepEqual(final.targets,(await sync(b)).targets);
+await sync(a,{action});assert.equal((await sync(a)).players.reduce((s,p)=>s+p.score,0),100);await api('sync',{...session(b),token:'forged'},401);
+const c=await api('join',{mode:'battle-team-bots',name:'TeamQA',pace:.8});assert.equal(c.status,'countdown');assert.equal(c.active,1);assert.equal(c.bots,3);assert.equal(c.teams.length,2);assert.equal(c.players.filter(p=>p.team===0).length,2);time(5300);let cc=await sync(c);assert.equal(cc.status,'running');assert.equal(cc.targets.length,8);
+let ally=cc.players.find(p=>p.id!==c.me&&p.team===cc.players.find(p=>p.id===c.me).team);await fixture(c.mode,s=>{let p=s.players.find(x=>x.id===c.me),q=s.players.find(x=>x.id===ally.id);Object.assign(p,{x:-10,z:0,seen:now});Object.assign(q,{x:-10,z:-3,shield:0});s.botAt=now;s.players.filter(x=>x.bot).forEach(x=>x.think=now+100000)});cc=await sync(c,{action:{seq:1,kind:'shot',target:ally.id}});assert.equal(cc.last_result.ok,false);assert.equal(cc.players.find(p=>p.id===ally.id).hp,100);
+const d=await api('join',{mode:'fight',name:'FighterA'}),e=await api('join',{mode:'fight',name:'FighterB'});time(5200);await fixture('fight',s=>{for(let [i,p] of s.players.entries())Object.assign(p,{x:-10,z:-2-i*3,seen:now,moveAt:now,shield:0})});
+for(let i=1;i<=3;i++){time(500);let r=await sync(d,{action:{seq:i,kind:'shot',target:e.me}});assert.equal(r.last_result.ok,true);if(i===3){assert.equal(r.last_result.kind,'eliminate');assert.equal(r.players.find(p=>p.id===d.me).score,1)}}
+time(3000);assert.equal((await sync(e)).players.find(p=>p.id===e.me).hp,100);time(180000);assert.equal((await sync(d)).status,'finished');
+const teamNo=await api('join',{mode:'battle-team',name:'NoBotQA'});assert.equal(teamNo.status,'waiting');assert.equal(teamNo.bots,0);
+const single=await api('join',{mode:'battle-bots',name:'SoloQA'});assert.equal(single.bots,3);assert.equal(single.status,'countdown');
+console.log('PASS shared target identity and atomic simultaneous claim; pack/pace; bots and team; friendly-fire immunity; PvP, respawn and clock; race with no bots.');

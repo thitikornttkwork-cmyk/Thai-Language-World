@@ -19,3 +19,13 @@ time(3000);assert.equal((await sync(e)).players.find(p=>p.id===e.me).hp,100);tim
 const teamNo=await api('join',{mode:'battle-team',name:'NoBotQA'});assert.equal(teamNo.status,'waiting');assert.equal(teamNo.bots,0);
 const single=await api('join',{mode:'battle-bots',name:'SoloQA'});assert.equal(single.bots,3);assert.equal(single.status,'countdown');
 console.log('PASS shared target identity and atomic simultaneous claim; pack/pace; bots and team; friendly-fire immunity; PvP, respawn and clock; race with no bots.');
+// Duel rules: equipment, distance, guard, guard release, and sword-only action.
+const swordA=await api('join',{mode:'battle',name:'SwordA',weapon:3}),swordB=await api('join',{mode:'battle',name:'SwordB',weapon:3});
+time(5300);await fixture('battle',s=>{for(const [i,p] of s.players.entries())Object.assign(p,{x:-10,z:-2-i*1.8,seen:now,moveAt:now,shield:0})});
+let g=await sync(swordB,{weapon:3,guard:true});assert.equal(g.players.find(p=>p.id===swordB.me).guard,true);
+let r=await sync(swordA,{weapon:3,action:{seq:1,kind:'slash',target:swordB.me}});assert.equal(r.last_result.kind,'block');assert.equal(r.players.find(p=>p.id===swordB.me).hp,100);
+time(560);await sync(swordB,{weapon:3,guard:false});r=await sync(swordA,{weapon:3,action:{seq:2,kind:'slash',target:swordB.me}});assert.equal(r.last_result.kind,'slash');assert.equal(r.players.find(p=>p.id===swordB.me).hp,60);
+time(560);r=await sync(swordA,{weapon:3,action:{seq:3,kind:'shot',target:swordB.me}});assert.equal(r.last_result.kind,'miss');
+time(560);await fixture('battle',s=>{s.players.find(p=>p.id===swordB.me).z=-9;});r=await sync(swordA,{weapon:3,action:{seq:4,kind:'slash',target:swordB.me}});assert.equal(r.last_result.kind,'miss');
+time(560);r=await sync(swordA,{weapon:0,action:{seq:5,kind:'slash',target:swordB.me}});assert.equal(r.last_result.kind,'miss');
+console.log('PASS duel equipment, guard/block, successful blade hit, no sword ranged shots, distance check, no slash with ranged equipment');

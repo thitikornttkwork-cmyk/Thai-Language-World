@@ -22,25 +22,25 @@ export class SoftwareRenderer {
    const ps=poly.map(project);if(ps.every(p=>p[0]<0)||ps.every(p=>p[0]>W)||ps.every(p=>p[1]<0)||ps.every(p=>p[1]>H))return;
    let a=ps[0],b=ps[1],c=ps[2],area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(!skipCull&&m.side!==T.DoubleSide&&area>=0)return;
    let z=poly.reduce((s,p)=>s+p[2],0)/poly.length,opacity=m.opacity??1;if(opacity<=0.01)return;
-   let color=m.userData?.baseColor||m.color?.getHexString()||'879b86',r=parseInt(color.slice(0,2),16),g=parseInt(color.slice(2,4),16),b2=parseInt(color.slice(4,6),16);if(sample){r=r*.62+sample[0]*.38;g=g*.62+sample[1]*.38;b2=b2*.62+sample[2]*.38}
+   let color=m.userData?.baseColor||m.color?.getHexString()||'879b86',r=parseInt(color.slice(0,2),16),g=parseInt(color.slice(2,4),16),b2=parseInt(color.slice(4,6),16);if(m.userData?.gltfUV&&m.metalness>.4){r+=10;g+=10;b2+=10}if(sample){r=r*.62+sample[0]*.38;g=g*.62+sample[1]*.38;b2=b2*.62+sample[2]*.38}
    let a3=poly[0],b3=poly[1],c3=poly[2],ux=b3[0]-a3[0],uy=b3[1]-a3[1],uz=b3[2]-a3[2],vx=c3[0]-a3[0],vy=c3[1]-a3[1],vz=c3[2]-a3[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,nl=Math.hypot(nx,ny,nz)||1;
    let faceLight=(nx*-.46+ny*.81+nz*.26)/nl,light=m.isMeshBasicMaterial?1:(.58+.53*Math.max(-.35,smooth==null?faceLight:faceLight*.20+smooth*.80));if(m.metalness>.25)light+=Math.pow(Math.max(0,faceLight),7)*.32;if(m.emissiveIntensity>1&&m.emissive?.getHex()>0)light=1.13;
    let fog=Math.min(.72,Math.max(0,(-z-19)/110)),mix=(x,c)=>Math.round(Math.min(255,x*light)*(1-fog)+c*fog);let fill='rgb('+mix(r,178)+','+mix(g,196)+','+mix(b2,178)+')';
-   const image=uvs&&ps.length===3&&m.map?.image&&m.userData?.surfaceKind&&z>-24&&Math.abs(area)>48?m.map.image:null;faces.push({ps,z,fill,texture,opacity,viewmodel,image,uvs,light,groundOrder})
+   const image=uvs&&ps.length===3&&m.map?.image&&m.userData?.surfaceKind&&!m.userData?.gltfUV&&z>-24&&Math.abs(area)>48?m.map.image:null;faces.push({ps,z,fill,texture,opacity,viewmodel,image,uvs,light,groundOrder})
   }
   scene.traverseVisible(o=>{
    if(!(o.isMesh||o.isLine)||o.isInstancedMesh||o.material?.isShaderMaterial||o.material?.opacity===0||!o.geometry?.attributes?.position)return;
-   groundOrder=o.userData.baseTerrain?-2:o.userData.fieldTiles?-1:0;viewmodel=false;for(let p=o;p;p=p.parent){if(p.userData?.viewmodel){viewmodel=true;break}}let m=o.material;if(Array.isArray(m))m=m[0];matrix.multiplyMatrices(view,o.matrixWorld);let geom=o.geometry,attr=geom.attributes.position,ind=geom.index;
+   groundOrder=o.userData.baseTerrain?-2:o.userData.fieldTiles?-1:0;if(o.geometry.type==='BoxGeometry'&&o.matrixWorld.elements[13]<.16&&Math.abs(o.matrixWorld.elements[5])<.09)groundOrder=-1;viewmodel=false;for(let p=o;p;p=p.parent){if(p.userData?.viewmodel){viewmodel=true;break}}let m=o.material;if(Array.isArray(m))m=m[0];matrix.multiplyMatrices(view,o.matrixWorld);let geom=o.geometry,attr=geom.attributes.position,ind=geom.index;
    // Fast projected bounding sphere rejection.
    if(!geom.boundingSphere)geom.computeBoundingSphere();let bs=geom.boundingSphere;if(bs){v.copy(bs.center).applyMatrix4(matrix);let e=matrix.elements,s=bs.radius*Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10]));if(v.z-s>-.1)return;let d=Math.max(.1,-v.z);if(v.z+s<-.1&&(Math.abs(v.x) > d*W/(2*f)+s*1.8||Math.abs(v.y)>d*H/(2*f)+s*1.8))return}
-   let p=[];for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i).applyMatrix4(matrix);p.push([v.x,v.y,v.z])}
+   if(o.isSkinnedMesh)o.skeleton.update();let p=[];for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i);if(o.isSkinnedMesh)o.applyBoneTransform(i,v);v.applyMatrix4(matrix);p.push([v.x,v.y,v.z])}
    if(o.isLine){if(p.length>=2&&p.every(a=>a[2]<-near)){let a=project(p[0]),b=project(p[1]);faces.push({z:(p[0][2]+p[1][2])/2,line:[a,b],fill:'#'+m.color.getHexString(),opacity:m.opacity??1})}return}
    if(geom.type==='PlaneGeometry'&&m.map?.image&&geom.parameters.width<15&&p.length===4){
      if(!m.transparent)polygon([p[0],p[2],p[3],p[1]],m,null,true);
-     if(p.every(a=>a[2]<-near)){const ps=[project(p[0]),project(p[1]),project(p[2]),project(p[3])];if(!ps.every(a=>a[0]<0)&&!ps.every(a=>a[0]>W)&&!ps.every(a=>a[1]<0)&&!ps.every(a=>a[1]>H))faces.push({z:p.reduce((s,a)=>s+a[2],0)/4+.002,ps,texture:m.map.image,opacity:m.opacity??1,viewmodel})}return
+     if(p.every(a=>a[2]<-near)){const ps=[project(p[0]),project(p[1]),project(p[2]),project(p[3])];if(!ps.every(a=>a[0]<0)&&!ps.every(a=>a[0]>W)&&!ps.every(a=>a[1]<0)&&!ps.every(a=>a[1]>H))faces.push({z:p.reduce((s,a)=>s+a[2],0)/4+(o.userData.wordPlate?.26:.002),ps,texture:m.map.image,opacity:m.opacity??1,viewmodel})}return
    }
    const uv=geom.attributes.uv,palette=m.userData?.surfacePalette,normalAttr=geom.attributes.normal,nmat=new T.Matrix3().getNormalMatrix(matrix),normals=[];
-   if(normalAttr&&(viewmodel||m.userData?.surfaceKind==='camo')&&geom.type!=='BoxGeometry')for(let i=0;i<attr.count;i++){v.fromBufferAttribute(normalAttr,i).applyMatrix3(nmat).normalize();normals.push(v.x*-.46+v.y*.81+v.z*.26)}
+   if(normalAttr&&(viewmodel||m.userData?.gltfUV||m.userData?.surfaceKind==='camo')&&geom.type!=='BoxGeometry')for(let i=0;i<attr.count;i++){v.fromBufferAttribute(normalAttr,i).applyMatrix3(nmat).normalize();normals.push(v.x*-.46+v.y*.81+v.z*.26)}
    function sample(ids){if(!uv||!palette)return null;let u=0,v=0;for(const i of ids){u+=uv.getX(i);v+=uv.getY(i)}u/=ids.length;v/=ids.length;return palette[((Math.floor((v-Math.floor(v))*16)&15)*16)+(Math.floor((u-Math.floor(u))*16)&15)]}
    function draw(ids){polygon(ids.map(i=>p[i]),m,null,false,sample(ids),normals.length?ids.reduce((a,i)=>a+normals[i],0)/ids.length:null,uv&&palette&&ids.length===3?ids.map(i=>[uv.getX(i),1-uv.getY(i)]):null)}
    if(geom.type==='BoxGeometry'&&attr.count===24){const close=bs&&-v.copy(bs.center).applyMatrix4(matrix).z<14;for(let i=0;i<24;i+=4){if(palette&&(viewmodel||close)){draw([i,i+2,i+3]);draw([i,i+3,i+1])}else draw([i,i+2,i+3,i+1])}return}

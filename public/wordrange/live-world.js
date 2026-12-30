@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {ARENA,arenaOpen,arenaSegmentOpen} from './arena-layout.js';
 import {mergeRigid} from './models-v7.js?v=15';
-import {createAegis} from './operator-v8.js?v=15.1';
+import {createAegis} from './assets-v16.js';
 import {tiledFloor} from './field-v15.js?v=15';
 import {volume,addBeams} from './render-v15.js?v=15';
 export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact}){
@@ -104,7 +104,7 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
  }
  function createWord(t){let root=joint(wordRoot,t.x,0,t.z),board=joint(root,0,1.50,0);
   ell(root,0,.09,0,.43,.105,.37,pedestal);cyl(root,0,.63,0,.059,.09,1.12,pedestal,8,false);box(board,0,0,0,2.5,1.48,.10,boardMaterial,false);
-  let tex=wordTexture(t),face=new T.Mesh(boardGeo,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));face.position.z=.065;board.add(face);
+  let tex=wordTexture(t),face=new T.Mesh(boardGeo,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));face.position.z=.065;face.userData.wordPlate=true;board.add(face);
   let ray=new T.Mesh(boardRayGeo,empty);ray.position.z=.087;ray.userData.liveWord=t.id;board.add(ray);
   return {root,board,tex,face,ray,data:t,born:performance.now()}
  }
@@ -125,7 +125,7 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
    let age=Math.min(.14,Math.max(0,(performance.now()-r.snapAt)/1000));let px=r.desired.x+r.vx*age,pz=r.desired.z+r.vz*age;if(!arenaSegmentOpen(r.desired.x,r.desired.z,px,pz)){px=r.desired.x;pz=r.desired.z}let dist=Math.hypot(px-r.root.position.x,pz-r.root.position.z),gain=1-Math.exp(-dt*15);r.root.position.x+=(px-r.root.position.x)*gain;r.root.position.z+=(pz-r.root.position.z)*gain;const turn=Math.atan2(Math.sin(r.yaw-r.root.rotation.y),Math.cos(r.yaw-r.root.rotation.y));r.root.rotation.y+=turn*Math.min(1,dt*11);
    if(r.data.respawn){let t=Math.min(1,(performance.now()-r.fallAt)/650);r.model.root.rotation.x=-Math.PI*.49*t*t;r.model.root.rotation.z=.13*t;r.model.root.position.y=.22*t;r.root.visible=!!r.fallAt&&performance.now()-r.fallAt<1250; r.label.classList.remove('active');continue}
    let move=Math.min(1,Math.max(dist*3,Math.hypot(r.vx,r.vz)/3.2));r.phase+=dt*(4+move*8);r.slashTime=Math.max(0,r.slashTime-dt);r.flashTime=Math.max(0,r.flashTime-dt);
-   if(r.root.visible&&clock-r.poseAt>(software?.065:.032)){r.poseAt=clock;r.model.pose({move,phase:r.phase,weapon:r.data.weapon,guard:r.data.guard,slash:r.slashTime/.36,flash:r.flashTime,reload:r.data.reload_ms>0?Math.min(1,r.data.reload_ms/240,Math.max(0,([1680,2100,1480][r.data.weapon]||0)-r.data.reload_ms)/240):0})}
+   if(r.root.visible&&clock-r.poseAt>(software?.065:.032)){r.poseAt=clock;r.model.setDistance(camera.position.distanceTo(r.root.position));r.model.pose({move,phase:r.phase,weapon:r.data.weapon,guard:r.data.guard,slash:r.slashTime/.36,flash:r.flashTime,reload:r.data.reload_ms>0?Math.min(1,r.data.reload_ms/240,Math.max(0,([1680,2100,1480][r.data.weapon]||0)-r.data.reload_ms)/240):0})}
    projected.copy(r.root.position);projected.y=2.08;projected.project(camera);const mobile=matchMedia('(pointer:coarse),(max-width:800px),(max-height:520px)').matches;const sx=(projected.x*.5+.5)*innerWidth,sy=(-projected.y*.5+.5)*innerHeight;const reserved=mobile?(innerHeight>innerWidth?165:85):90;let vis=r.root.visible&&sx>16&&sx<innerWidth-16&&sy>reserved&&sy<innerHeight-100&&Math.abs(projected.x)<.98&&Math.abs(projected.y)<.96&&projected.z<1&&(!isFight||arenaSegmentOpen(x,z,r.root.position.x,r.root.position.z));if(vis){vis=!labelRects.some(([lx,ly])=>Math.abs(lx-sx)<105&&Math.abs(ly-sy)<26);if(vis)labelRects.push([sx,sy])}r.label.classList.toggle('active',vis&&(!document.querySelector('.live-panel.expanded')));if(vis){r.label.style.left=(projected.x*.5+.5)*100+'%';r.label.style.top=(-projected.y*.5+.5)*100+'%'}
  }}
  function hitObjects(){return [...remotes.values()].filter(r=>r.root.visible&&!r.data.respawn).map(r=>r.hitBox)}

@@ -1,0 +1,51 @@
+import * as T from './vendor/three.module.min.js';
+import {GLTFLoader} from './vendor/GLTFLoader.js';
+import {clone as skeletonClone} from './vendor/SkeletonUtils.js';
+const path='./assets/v16/', models=new Map(), surfaces=new Map();
+const kinds=['olive','slate','webbing','glove','polymer','steel','black','bronze','skin'];
+const modelNames=['atlas','atlas-lod','lyra','lyra-lod','carbine','precision','compact','blade'];
+const matKey={UniformOlive:'olive',UniformSlate:'slate',Webbing:'webbing',Glove:'glove',Polymer:'polymer',Steel:'steel',BlackSteel:'black',Bronze:'bronze',Skin:'skin',Blade:'steel'};
+const gltf=new GLTFLoader(), tl=new T.TextureLoader();
+function url(name){return new URL(path+name,import.meta.url).href}
+async function loadSurface(k){
+ const [map,normal,orm]=await Promise.all(['-base.jpg','-normal.jpg','-orm.png'].map(x=>tl.loadAsync(url(k+x))));
+ for(const t of [map,normal,orm]){t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;t.needsUpdate=true}
+ map.colorSpace=T.SRGBColorSpace;const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.drawImage(map.image,0,0,16,16);const data=x.getImageData(0,0,16,16).data,palette=[],sum=[0,0,0];
+ for(let i=0;i<data.length;i+=4){const a=[data[i],data[i+1],data[i+2]];palette.push(a);a.forEach((n,j)=>sum[j]+=n)}
+ const base=sum.map(n=>Math.round(n/256).toString(16).padStart(2,'0')).join('');
+ surfaces.set(k,{map,normal,orm,palette,base})
+}
+function assign(m,k){const t=surfaces.get(k);if(!t)return;m.map=t.map;m.normalMap=t.normal;m.normalScale.set(k==='olive'||k==='slate'||k==='webbing'||k==='glove'?.65:.32,k==='olive'||k==='slate'||k==='webbing'||k==='glove'?.65:.32);m.aoMap=t.orm;m.aoMapIntensity=.8;m.roughnessMap=t.orm;m.metalnessMap=t.orm;m.color.setHex(0xffffff);m.roughness=1;m.metalness=1;m.userData.baseColor=t.base;m.userData.surfacePalette=t.palette;m.userData.surfaceKind=k==='olive'||k==='slate'?'camo':'asset';m.userData.gltfUV=true;m.needsUpdate=true}
+async function loadModel(name){const r=await fetch(url(name+'.glb.gz'));if(!r.ok)throw Error('Missing model '+name);const b=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();const g=await gltf.parseAsync(b,url(''));g.scene.traverse(o=>{if(o.isMesh){const m=o.material,k=matKey[m.name];if(k)assign(m,k);o.castShadow=true;o.receiveShadow=true;o.frustumCulled=!o.isSkinnedMesh}});models.set(name,g.scene)}
+export async function prepareAssets({software=false}={}){
+ await Promise.all(kinds.map(loadSurface));await Promise.all(modelNames.map(loadModel));
+}
+export function createViewRig(weapon=0,female=false){
+ const root=models.get(modelNames[4+weapon]).clone(true);
+ if(female)root.traverse(o=>{if(o.isMesh&&o.material.name==='UniformOlive'){o.material=o.material.clone();assign(o.material,'slate')}});
+ return {root,muzzle:root.getObjectByName('Muzzle'),magazine:root.getObjectByName('Magazine'),support:root.getObjectByName('Support'),blade:root.getObjectByName('BladeRig')};
+}
+const axisX=new T.Vector3(1,0,0),axisZ=new T.Vector3(0,0,1),tmpQ=new T.Quaternion();
+export function createAegis(parent,{female=false,team=null,software=false,preview=false}={}){
+ const root=new T.Group();parent.add(root);const name=female?'lyra':'atlas',high=software&&!preview?null:skeletonClone(models.get(name)),low=skeletonClone(models.get(name+'-lod'));if(high)root.add(high);root.add(low);
+ const skeletons=[high,low].filter(Boolean).map(model=>{let bones={};model.traverse(o=>{if(o.isBone)bones[o.name]={node:o,rest:o.quaternion.clone()}});return {model,bones}});
+ const guns=modelNames.slice(4).map((n,i)=>{const prop=models.get(n).getObjectByName('Rifle').clone(true);prop.scale.setScalar(i===3?.52:.54);prop.position.set(.020,1.275,-.36);if(i===3){prop.position.set(.12,1.33,-.30);prop.rotation.z=-.5;}prop.visible=i===0;root.add(prop);return prop});
+ const badge=new T.Mesh(new T.PlaneGeometry(.11,.04),new T.MeshStandardMaterial({color:team===0?0x249bda:team===1?0xd45739:0xa8995d,roughness:.9,side:T.DoubleSide}));badge.position.set(0,1.31,-.223);root.add(badge);
+ let lod=software;function setDistance(d){lod=software&&!preview||d>12;if(high)high.visible=!lod;low.visible=lod}
+ setDistance(0);
+ function pose({move=0,phase=0,weapon=0,guard=false,slash=0,flash=0,reload=0}={}){
+  for(const {model,bones} of skeletons){if(!model.visible)continue;
+   const rotate=(name,a,axis=axisX)=>{const b=bones[name];if(b)b.node.quaternion.copy(b.rest).multiply(tmpQ.setFromAxisAngle(axis,a))};
+   const stride=Math.sin(phase||0)*Math.min(1,move)*.52;
+   rotate('thigh_L',stride);rotate('thigh_R',-stride);rotate('shin_L',Math.max(0,-stride)*.9);rotate('shin_R',Math.max(0,stride)*.9);rotate('foot_L',-stride*.28);rotate('foot_R',stride*.28);rotate('spine',Math.sin(phase*2)*move*.022,axisZ);rotate('head',Math.sin(phase)*move*.035,axisZ);
+   rotate('upper_L',reload*.23+(weapon===3?-.18:0));rotate('fore_L',-reload*.44);rotate('upper_R',weapon===3?(guard?-.48:-.16)+slash*.52:flash*.06);rotate('fore_R',weapon===3?slash*.34:0);
+  }
+  guns.forEach((g,i)=>{g.visible=i===weapon;if(g.visible){const m=g.getObjectByName('Magazine');if(m)m.position.set(0,-reload*.34,reload*.10);if(i===3)g.rotation.z=guard?.78:-.5+Math.sin(slash*Math.PI)*1.6;else g.rotation.x=flash*.065}});
+ }
+ return {root,pose,setDistance}
+}
+export function hdrEnvironment(renderer){
+ const w=256,h=128,data=new Uint16Array(w*h*4),sun=new T.Vector3(-.46,.72,.36).normalize();
+ for(let y=0;y<h;y++){const theta=(y+.5)/h*Math.PI;const up=Math.cos(theta),r=Math.sin(theta);for(let x=0;x<w;x++){const phi=(x+.5)/w*Math.PI*2,dir=new T.Vector3(-r*Math.cos(phi),up,r*Math.sin(phi)),dot=dir.dot(sun),disc=Math.exp((dot-1)*105)*10,sky=Math.max(0,up),horizon=Math.pow(1-Math.abs(up),4)*.42;const rgb=up>0?[.28+sky*.35+horizon+disc,.38+sky*.36+horizon+disc*.80,.53+sky*.43+horizon+disc*.58]:[.14+horizon,.13+horizon,.10+horizon];const i=(y*w+x)*4;for(let j=0;j<3;j++)data[i+j]=T.DataUtils.toHalfFloat(rgb[j]);data[i+3]=T.DataUtils.toHalfFloat(1)}}
+ const e=new T.DataTexture(data,w,h,T.RGBAFormat,T.HalfFloatType);e.mapping=T.EquirectangularReflectionMapping;e.needsUpdate=true;const pmrem=new T.PMREMGenerator(renderer);const env=pmrem.fromEquirectangular(e);e.dispose();pmrem.dispose();return env.texture
+}

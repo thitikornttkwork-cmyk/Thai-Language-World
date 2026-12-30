@@ -26,7 +26,7 @@ export class SoftwareRenderer {
    let a3=poly[0],b3=poly[1],c3=poly[2],ux=b3[0]-a3[0],uy=b3[1]-a3[1],uz=b3[2]-a3[2],vx=c3[0]-a3[0],vy=c3[1]-a3[1],vz=c3[2]-a3[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,nl=Math.hypot(nx,ny,nz)||1;
    let faceLight=(nx*-.46+ny*.81+nz*.26)/nl,light=m.isMeshBasicMaterial?1:(.58+.53*Math.max(-.35,smooth==null?faceLight:faceLight*.20+smooth*.80));if(m.metalness>.25)light+=Math.pow(Math.max(0,faceLight),7)*.32;if(m.emissiveIntensity>1&&m.emissive?.getHex()>0)light=1.13;
    let fog=Math.min(.72,Math.max(0,(-z-19)/110)),mix=(x,c)=>Math.round(Math.min(255,x*light)*(1-fog)+c*fog);let fill='rgb('+mix(r,178)+','+mix(g,196)+','+mix(b2,178)+')';
-   const image=uvs&&ps.length===3&&m.map?.image&&m.userData?.surfaceKind&&z>-5.5&&Math.abs(area)>24?m.map.image:null;faces.push({ps,z,fill,texture,opacity,viewmodel,image,uvs,light})
+   const image=uvs&&ps.length===3&&m.map?.image&&m.userData?.surfaceKind&&z>-24&&Math.abs(area)>48?m.map.image:null;faces.push({ps,z,fill,texture,opacity,viewmodel,image,uvs,light})
   }
   scene.traverseVisible(o=>{
    if(!(o.isMesh||o.isLine)||o.isInstancedMesh||o.material?.isShaderMaterial||o.material?.opacity===0||!o.geometry?.attributes?.position)return;
@@ -43,7 +43,7 @@ export class SoftwareRenderer {
    if(normalAttr&&(viewmodel||m.userData?.surfaceKind==='camo')&&geom.type!=='BoxGeometry')for(let i=0;i<attr.count;i++){v.fromBufferAttribute(normalAttr,i).applyMatrix3(nmat).normalize();normals.push(v.x*-.46+v.y*.81+v.z*.26)}
    function sample(ids){if(!uv||!palette)return null;let u=0,v=0;for(const i of ids){u+=uv.getX(i);v+=uv.getY(i)}u/=ids.length;v/=ids.length;return palette[((Math.floor((v-Math.floor(v))*16)&15)*16)+(Math.floor((u-Math.floor(u))*16)&15)]}
    function draw(ids){polygon(ids.map(i=>p[i]),m,null,false,sample(ids),normals.length?ids.reduce((a,i)=>a+normals[i],0)/ids.length:null,uv&&palette&&ids.length===3?ids.map(i=>[uv.getX(i),1-uv.getY(i)]):null)}
-   if(geom.type==='BoxGeometry'&&attr.count===24){for(let i=0;i<24;i+=4){if(viewmodel&&palette){draw([i,i+2,i+3]);draw([i,i+3,i+1])}else draw([i,i+2,i+3,i+1])}return}
+   if(geom.type==='BoxGeometry'&&attr.count===24){const close=bs&&-v.copy(bs.center).applyMatrix4(matrix).z<14;for(let i=0;i<24;i+=4){if(palette&&(viewmodel||close)){draw([i,i+2,i+3]);draw([i,i+3,i+1])}else draw([i,i+2,i+3,i+1])}return}
    if(geom.type==='PlaneGeometry'&&p.length===4){polygon([p[0],p[2],p[3],p[1]],m,null,true,sample([0,1,2,3]));return}
    if(ind){for(let i=0;i<ind.count;i+=3)draw([ind.getX(i),ind.getX(i+1),ind.getX(i+2)])}
    else for(let i=0;i<p.length;i+=3)draw([i,i+1,i+2])

@@ -9,7 +9,7 @@ function tex(c,color=false){let t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.Repea
 export function applySurface(m,kind='metal',original=m.color.getHex()){
  const key=kind+':'+original;if(!cache.has(key)){
   const size=256,base=new T.Color(original),rgb=[Math.round((base.r<=.0031308?base.r*12.92:1.055*Math.pow(base.r,1/2.4)-.055)*255),Math.round((base.g<=.0031308?base.g*12.92:1.055*Math.pow(base.g,1/2.4)-.055)*255),Math.round((base.b<=.0031308?base.b*12.92:1.055*Math.pow(base.b,1/2.4)-.055)*255)];
-  const c=canvas(size),h=canvas(size),r=canvas(size),g=c.getContext('2d'),hg=h.getContext('2d'),rg=r.getContext('2d'),a=g.createImageData(size,size),b=hg.createImageData(size,size),d=rg.createImageData(size,size);
+  const c=canvas(size),h=canvas(size),r=canvas(size),normal=canvas(size),g=c.getContext('2d'),hg=h.getContext('2d'),rg=r.getContext('2d'),a=g.createImageData(size,size),b=hg.createImageData(size,size),d=rg.createImageData(size,size);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
    let n=hash(x,y)-.5,large=noise(x,y,53)-.5,mid=noise(x,y,13)-.5,fine=noise(x,y,3)-.5,v=1,relative=[1,1,1],height=128,rough=160;
    if(kind==='camo'){
@@ -23,12 +23,17 @@ export function applySurface(m,kind='metal',original=m.color.getHex()){
    let k=(y*size+x)*4;a.data.set([clamp(rgb[0]*v*relative[0]),clamp(rgb[1]*v*relative[1]),clamp(rgb[2]*v*relative[2]),255],k);height=clamp(height);rough=clamp(rough);b.data.set([height,height,height,255],k);d.data.set([rough,rough,rough,255],k)
   }
   g.putImageData(a,0,0);hg.putImageData(b,0,0);rg.putImageData(d,0,0);
+  // Tangent-space normal map from the independently authored surface height.
+  const ng=normal.getContext('2d'),nd=ng.createImageData(size,size);
+  const elevation=(x,y)=>b.data[(((y+size)%size)*size+(x+size)%size)*4]/255;
+  const normalStrength=kind==='metal'?1.1:kind==='wood'?1.9:kind==='concrete'?1.45:1.38;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){let dx=(elevation(x-1,y)-elevation(x+1,y))*normalStrength,dy=(elevation(x,y+1)-elevation(x,y-1))*normalStrength,inv=1/Math.hypot(dx,dy,1),k=(y*size+x)*4;nd.data.set([127.5+dx*inv*127.5,127.5+dy*inv*127.5,127.5+inv*127.5,255],k)}ng.putImageData(nd,0,0);
   if(kind==='metal'){g.lineWidth=.65;for(let i=0;i<32;i++){let x=hash(i,52)*size,y=hash(i,93)*size;g.strokeStyle=i%3===0?'rgba(242,239,221,.28)':'rgba(5,12,15,.19)';g.beginPath();g.moveTo(x,y);g.lineTo(x+11+hash(i,77)*38,y+hash(i,15)*3);g.stroke()}}
   // Sample a tiny palette for the CPU/mobile fallback rather than uploading a full texture per triangle.
   const palette=[];for(let y=0;y<16;y++)for(let x=0;x<16;x++){let k=((y*16+8)*size+x*16+8)*4;palette.push([a.data[k],a.data[k+1],a.data[k+2]])}
-  cache.set(key,{map:tex(c,true),height:tex(h),rough:tex(r),palette})
+  cache.set(key,{map:tex(c,true),height:tex(h),rough:tex(r),normal:tex(normal),palette})
  }
- let maps=cache.get(key);m.userData.baseColor=new T.Color(original).getHexString();m.userData.surfacePalette=maps.palette;m.userData.surfaceKind=kind;m.color.set(0xffffff);m.map=maps.map;m.bumpMap=maps.height;m.bumpScale=kind==='metal'?.005:kind==='cloth'||kind==='camo'?.018:kind==='wood'?.033:.054;m.roughnessMap=maps.rough;m.needsUpdate=true;return m
+ let maps=cache.get(key);m.userData.baseColor=new T.Color(original).getHexString();m.userData.surfacePalette=maps.palette;m.userData.surfaceKind=kind;m.color.set(0xffffff);m.map=maps.map;m.normalMap=maps.normal;m.normalScale.setScalar(kind==='metal'?.62:kind==='wood'?.82:.68);m.bumpMap=null;m.roughnessMap=maps.rough;m.needsUpdate=true;return m
 }
 export function glowTexture(){let c=canvas(96),g=c.getContext('2d'),r=g.createRadialGradient(48,48,0,48,48,46);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.18,'rgba(255,255,255,.93)');r.addColorStop(.42,'rgba(255,255,255,.43)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,96,96);return tex(c,true)}
 export function dustTexture(){let c=canvas(128),g=c.getContext('2d');for(let i=0;i<15;i++){let x=64+(hash(i,7)-.5)*70,y=64+(hash(i,19)-.5)*70,r=20+hash(i,32)*25,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(255,255,255,.22)');q.addColorStop(.6,'rgba(255,255,255,.10)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,128,128)}return tex(c,true)}

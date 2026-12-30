@@ -1,12 +1,14 @@
 import * as T from './vendor/three.module.min.js';
 import {ARENA,arenaOpen,arenaSegmentOpen} from './arena-layout.js';
-import {mergeRigid} from './models-v7.js?v=14';
-import {createAegis} from './operator-v8.js?v=14';
+import {mergeRigid} from './models-v7.js?v=15';
+import {createAegis} from './operator-v8.js?v=15';
+import {tiledFloor} from './field-v15.js?v=15';
+import {volume,addBeams} from './render-v15.js?v=15';
 export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact}){
  const rangeStatics=scene.children.filter(o=>o!==camera&&o!==terrain&&o!==sky&&o!==mountains&&o!==targetRoot&&!o.isLight), saved=new Map();
  const arena=new T.Group(),remoteRoot=new T.Group();scene.add(arena,remoteRoot);arena.visible=false;
  const paint=mat(0xdaba76,.78),dark=mat(0x122631,.65,.45),panel=pbr(mat(0x797d6e,.87),'concrete'),stripe=mat(0xb69a69,.48,.4),blue=pbr(mat(0x58676a,.83),'concrete'),sand=pbr(mat(0x97846c,.86),'concrete');
- box(arena,0,.02,-9.5,27,.05,30,dryPatch,false);
+ box(arena,0,.02,-9.5,27,.05,30,dryPatch,false);tiledFloor(arena,dryPatch,0,-9.5,27,30,.048,14,15);
  const jointPaint=mat(0x626964,.95);for(let x=-12;x<=12;x+=4)box(arena,x,.052,-9.5,.026,.012,29.5,jointPaint,false);for(let z=-23;z<=5;z+=4)box(arena,0,.053,z,26.5,.012,.025,jointPaint,false);
  // A single original alpine training arena, enclosed by low industrial perimeter walls.
  for(let side of [-1,1]){
@@ -56,10 +58,38 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
    const label=document.createElement('div');label.className='player-label'+(data.team===0?' team-azure':data.team===1?' team-ember':'');label.append(document.createTextNode(data.name));const health=document.createElement('i'),hbar=document.createElement('b');health.append(hbar);label.append(health);document.getElementById('playerLabels').append(label);
    root.rotation.y=data.yaw;return {root,model,shadow,fallAt:0,slashTime:0,hitBox,label,hbar,health,desired:new T.Vector3(data.x,0,data.z),yaw:data.yaw,vx:0,vz:0,snapAt:0,snapServer:0,data,phase:0,flashTime:0,poseAt:-1}
  }
+ const mobile=matchMedia('(pointer:coarse)').matches,beamFrame=software?()=>{}:addBeams(arena,[[-11.8,2.85,-21],[11.8,2.85,2]],camera,mobile);
  const zoneRoot=joint(arena,0,0,0),zones=new Map(),sphere=new T.SphereGeometry(1,software?10:16,software?6:10),ringGeo=new T.RingGeometry(.88,1,32),cloudPlane=new T.PlaneGeometry(3.8,3.8);
  const cloud=(()=>{let canvas=document.createElement('canvas');canvas.width=canvas.height=192;let ctx=canvas.getContext('2d');for(let i=0;i<24;i++){let a=i*2.39996,rad=22+(i%5)*9,x=96+Math.cos(a)*rad,y=96+Math.sin(a)*rad,sz=37+(i%4)*7,gradient=ctx.createRadialGradient(x,y,0,x,y,sz);gradient.addColorStop(0,'rgba(157,174,183,.48)');gradient.addColorStop(.4,'rgba(137,157,170,.30)');gradient.addColorStop(1,'rgba(130,148,161,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,192,192)}let t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;return t})();
- function syncZones(state){let ids=new Set();for(let z of state.zones||[]){ids.add(z.id);if(zones.has(z.id))continue;let root=joint(zoneRoot,z.x,.03,z.z),life=Math.max(100,z.end-state.now),o={root,z,life,until:performance.now()+life,meshes:[]};zones.set(z.id,o);if(z.type==='smoke'){for(let i=0;i<12;i++){let a=i*2.39996,m=new T.MeshBasicMaterial({color:0xffffff,map:cloud,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide});let p=new T.Mesh(cloudPlane,m);p.position.set(Math.cos(a)*(i%3)*.76,.65+(i%4)*.51,Math.sin(a)*(i%3)*.76);p.scale.setScalar(.8+(i%3)*.18);root.add(p);o.meshes.push(p)}}else{let color=z.type==='flash'?0xe8f7ff:0xffb253,m=new T.MeshBasicMaterial({color,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),r=new T.Mesh(ringGeo,m);r.rotation.x=-Math.PI/2;root.add(r);o.meshes.push(r);let core=new T.Mesh(sphere,new T.MeshBasicMaterial({color,transparent:true,opacity:.7,depthWrite:false}));core.position.y=.48;root.add(core);o.meshes.push(core);if(!software){o.light=new T.PointLight(color,28,8,2);o.light.position.y=.8;root.add(o.light)}}}for(let [id,o] of zones)if(!ids.has(id)){zoneRoot.remove(o.root);o.meshes.forEach(m=>m.material.dispose());zones.delete(id)}}
- function zoneFrame(clock){let now=performance.now();for(const o of zones.values()){let t=Math.max(0,Math.min(1,(o.until-now)/o.life));o.root.visible=t>0;if(o.z.type==='smoke'){o.meshes.forEach((m,i)=>{m.material.opacity=Math.min(.92,t*2);m.position.y=.65+(i%4)*.51+Math.sin(clock*.9+i)*.14;m.quaternion.copy(camera.quaternion)})}else{o.meshes[0].scale.setScalar((1-t)*3.7+.3);o.meshes[0].material.opacity=t*.85;o.meshes[1].scale.setScalar(.4+(1-t)*1.45);o.meshes[1].material.opacity=t*.55;if(o.light)o.light.intensity=t*t*28}}}
+ function syncZones(state){
+ let ids=new Set();for(let z of state.zones||[]){
+ ids.add(z.id);if(zones.has(z.id))continue;
+ let root=joint(zoneRoot,z.x,.03,z.z),life=Math.max(100,z.end-state.now),o={root,z,life,until:performance.now()+life,meshes:[]};zones.set(z.id,o);
+ const smoke=z.type==='smoke',flash=z.type==='flash',color=flash?0xf1f9ff:0xffa04b;
+ // bounded 3D density, depth-tested by the arena. CPU fallback uses layered cloud planes.
+ if(!software&&!flash){o.vol=volume(root,{kind:smoke?'smoke':'fire',y:smoke?1.35:.95,rx:smoke?2.6:1.2,ry:smoke?1.9:1.1,rz:smoke?2.6:1.2,mobile,seed:(z.x*3+z.z*.7+40)%7})}
+ if(smoke&&software){for(let i=0;i<12;i++){let a=i*2.39996,m=new T.MeshBasicMaterial({color:0xffffff,map:cloud,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide});let p=new T.Mesh(cloudPlane,m);p.position.set(Math.cos(a)*(i%3)*.76,.65+(i%4)*.51,Math.sin(a)*(i%3)*.76);p.scale.setScalar(.8+(i%3)*.18);root.add(p);o.meshes.push(p)}}
+ if(!smoke){
+  for(let i=0;i<(software?9:18);i++){let a=i*2.39996,m=new T.MeshBasicMaterial({color:i%4===0?0xffefb8:color,transparent:true,opacity:1,depthWrite:false});let p=new T.Mesh(sphere,m);p.scale.set(.025,.045,.11);root.add(p);o.meshes.push(p);p.userData.velocity=new T.Vector3(Math.cos(a)*(1.2+(i%5)*.7),1+(i%6)*.5,Math.sin(a)*(1.2+(i%5)*.7));}
+  if(flash||software){let p=new T.Mesh(cloudPlane,new T.MeshBasicMaterial({map:cloud,color,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}));p.position.y=.9;p.userData.halo=true;root.add(p);o.meshes.push(p)}
+  if(!software){o.light=new T.PointLight(color,50,10,2);o.light.position.y=.9;root.add(o.light)}
+ }
+ }
+ for(const [id,o] of zones)if(!ids.has(id)){o.vol?.dispose();zoneRoot.remove(o.root);o.meshes.forEach(m=>m.material.dispose());zones.delete(id)}
+ }
+ function zoneFrame(clock){
+ beamFrame(clock);let now=performance.now();for(const o of zones.values()){
+ let t=Math.max(0,Math.min(1,(o.until-now)/o.life)),age=1-t;o.root.visible=t>0;
+ if(o.z.type==='smoke'){
+  if(o.vol){let grow=Math.min(1,.35+age*8);o.vol.mesh.position.y=1.35*grow;o.vol.update(Math.min(1.8,t*3)*grow,age*2.4,camera,{rx:2.65*grow,ry:1.72*grow,rz:2.65*grow})}
+  else o.meshes.forEach((m,i)=>{m.material.opacity=Math.min(.92,t*2);m.position.y=.65+(i%4)*.51+Math.sin(clock*.9+i)*.14;m.quaternion.copy(camera.quaternion)})
+ }else{
+  if(o.vol){let r=.55+2.05*Math.sqrt(age);o.vol.mesh.position.y=.6+age*.9;o.vol.update(t*1.55,age,camera,{rx:r,ry:r*.85,rz:r})}
+  o.meshes.forEach(m=>{if(m.userData.halo){m.quaternion.copy(camera.quaternion);m.scale.setScalar(.3+age*1.5);m.material.opacity=t*.75}else{const v=m.userData.velocity,sec=age*1.15;m.position.set(v.x*sec,.55+v.y*sec-2.5*sec*sec,v.z*sec);m.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),v.clone().normalize());m.material.opacity=t*t}});
+  if(o.light)o.light.intensity=t*t*50
+ }
+ }
+ }
  // Each shared target is a lightweight physical board with texture text, not a floating DOM label.
  const wordRoot=joint(arena,0,0,0),words=new Map(),boardGeo=new T.PlaneGeometry(2.35,1.34),boardRayGeo=new T.PlaneGeometry(2.5,1.48),boardMaterial=mat(0x203c45,.65),pedestal=mat(0x42595e,.62);
  const boardStyles={match:['TRANSLATION / แปลคำ','#7fe4d0'],reverse:['TH → EN / แปลเป็นอังกฤษ','#a8cbff'],spelling:['SPELLING / สะกดคำ','#ffd48b'],sentence:['FILL IN / เติมประโยค','#c8b5ff'],synonym:['SYNONYM / คำใกล้เคียง','#9de39a'],antonym:['ANTONYM / คำตรงข้าม','#ffb0a4'],listen:['LISTEN / ฟังเสียง','#e7bcff']};

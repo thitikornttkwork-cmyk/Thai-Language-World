@@ -1,13 +1,13 @@
 import * as T from './vendor/three.module.min.js';
-import {applySurface} from './materials-v10.js?v=10.0';
-import {sculpt,bevel,createVanguard,mergeRigid} from './models-v7.js?v=10.0';
+import {applySurface} from './materials-v10.js?v=15';
+import {sculpt,bevel,createVanguard,mergeRigid} from './models-v7.js?v=15';
 // Original "Aegis" operators. Continuous tailored sleeves and trousers deform along
 // explicit shoulder/elbow/hand and hip/knee/foot points in both renderers.
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 let lowDetail=false;
 const mat=(color,roughness=.62,metalness=.05)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness});if(roughness>.79||metalness>.28)applySurface(m,roughness>.79?'cloth':'metal',color);return m};
 const mesh=(p,g,m,x=0,y=0,z=0)=>{let o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
-function ell(p,m,x,y,z,rx,ry,rz,steps=16){let o=mesh(p,new T.SphereGeometry(1,lowDetail?Math.min(steps,14):steps+8,lowDetail?9:16),m,x,y,z);o.scale.set(rx,ry,rz);return o}
+function ell(p,m,x,y,z,rx,ry,rz,steps=16){let o=mesh(p,new T.SphereGeometry(1,lowDetail?Math.min(steps,14):Math.max(32,steps+12),lowDetail?9:22),m,x,y,z);o.scale.set(rx,ry,rz);return o}
 function group(p,x=0,y=0,z=0){let o=new T.Group();o.position.set(x,y,z);p.add(o);return o}
 function shell(p,m,rings,steps=20){return mesh(p,sculpt(rings,steps),m)}
 function ribbon(p,m,points,width){let a=[];for(let i=0;i<points.length;i++){const [x,y,z]=points[i];a.push(x-width/2,y,z,x+width/2,y,z)}let idx=[];for(let i=0;i<points.length-1;i++)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setIndex(idx);g.computeVertexNormals();return mesh(p,g,m)}
@@ -16,7 +16,7 @@ function limb(p,m,radii,steps=12){
  return {mesh:o,update(A,B,C){const centers=[];for(let i=0;i<n;i++){let t=i/(n-1);let q=t<.5?A.clone().lerp(B,t*2):B.clone().lerp(C,(t-.5)*2);if(i===Math.floor(n/2))q=A.clone().lerp(B,.88).lerp(B.clone().lerp(C,.12),.5);centers.push(q)}for(let i=0;i<n;i++){let tang=centers[Math.min(n-1,i+1)].clone().sub(centers[Math.max(0,i-1)]).normalize(),u=V(1,0,0);if(Math.abs(tang.dot(u))>.9)u=V(0,0,1);u.addScaledVector(tang,-u.dot(tang)).normalize();let v=new T.Vector3().crossVectors(tang,u);for(let j=0;j<steps;j++){let a=j/steps*Math.PI*2,r=radii[i]*(1+.035*Math.sin(j*2.7+i*2.1)+.024*Math.sin(i*4+a*3)),pt=centers[i].clone().addScaledVector(u,Math.cos(a)*r).addScaledVector(v,Math.sin(a)*r*.87),k=(i*steps+j)*3;arr[k]=pt.x;arr[k+1]=pt.y;arr[k+2]=pt.z}}attr.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere()}}
 }
 export function createAegis(parent,{female=false,team=null,software=false}={}){
- lowDetail=software;const root=group(parent),w=female?.91:1.045,cloth=applySurface(new T.MeshStandardMaterial({color:0xffffff,roughness:.91}), 'camo',female?0x65737a:0x73775d),armor=mat(female?0x3b5359:0x4f5143,.49,.28),carbon=mat(0x242a28,.9),trim=mat(0x9b9b88,.43,.42),accent=mat(team===0?0x50caff:team===1?0xff795f:female?0x61e5d2:0xf5bf69,.36,.34),skin=mat(female?0xd5a185:0xc69b78,.77),hair=mat(female?0x32283f:0x303039,.75),visor=mat(0x172d3e,.20,.62),lit=new T.MeshBasicMaterial({color:team===0?0x50caff:team===1?0xff795f:female?0x61e5d2:0xf5bf69}),both=accent.clone();both.side=T.DoubleSide;cloth.side=T.DoubleSide;
+ lowDetail=software;const root=group(parent),w=female?.91:1.045,cloth=applySurface(new T.MeshStandardMaterial({color:0xffffff,roughness:.91}), 'camo',female?0x65737a:0x73775d),armor=mat(female?0x41535a:0x575749,.55,.12),carbon=mat(0x242a28,.9),trim=mat(0x9b9b88,.43,.42),accent=mat(team===0?0x50caff:team===1?0xff795f:female?0x61e5d2:0xf5bf69,.36,.34),skin=mat(female?0xd5a185:0xc69b78,.77),hair=mat(female?0x32283f:0x303039,.75),visor=mat(0x172d3e,.20,.62),lit=new T.MeshBasicMaterial({color:team===0?0x50caff:team===1?0xff795f:female?0x61e5d2:0xf5bf69}),both=accent.clone();both.side=T.DoubleSide;cloth.side=T.DoubleSide;
  const trunk=group(root);trunk.scale.x=w;const webbing=mat(female?0x7c8b80:0x93856c,.88),edge=mat(0x666d59,.87);webbing.side=T.DoubleSide;
  shell(trunk,cloth,[[.74,.04,.055],[.79,.17,.113],[.85,.195,.135],[.93,.179,.119],[1.02,.154,.116],[1.12,.168,.135],[1.25,.218,.143],[1.39,.242,.129],[1.46,.20,.104],[1.50,.11,.078],[1.54,.066,.065]]);
  // Tapered cuirass, raised chest flutes, high collar and flowing panel seams.
@@ -44,19 +44,34 @@ export function createAegis(parent,{female=false,team=null,software=false}={}){
  let back=ell(trunk,armor,0,1.29,.128,.173,.20,.074);back.rotation.x=-.05;bevel(trunk,webbing,0,1.29,.194,.184,.181,.057,.016);for(let j=0;j<3;j++)bevel(trunk,carbon,0,1.23+j*.047,.234,.167,.015,.013,.003);
  ribbon(trunk,both,[[-.12,1.405,.176],[0,1.367,.194],[.12,1.405,.176]],.023);
  shell(trunk,carbon,[[1.47,.103,.085],[1.515,.098,.084],[1.565,.077,.075]],18);
- // Stylized human jaw under a sculpted helmet and broad wrap-around visor.
- shell(trunk,carbon,[[1.555,.014,.02,-.025],[1.58,.052,.065,-.018],[1.63,.088,.088,-.010],[1.69,.106,.101],[1.77,.108,.108],[1.84,.080,.091],[1.88,.008,.01]],24);
- shell(trunk,armor,[[1.69,.109,.105,.018],[1.74,.119,.115,.012],[1.80,.12,.116,.009],[1.85,.091,.092,.012],[1.895,.044,.047,.014],[1.906,.001,.001,.014]],24);
- let rim=ell(trunk,carbon,0,1.735,-.067,.121,.057,.057,24);rim.rotation.x=-.09;let glass=ell(trunk,visor,0,1.735,-.080,.111,.046,.054,24);glass.rotation.x=-.09;
- let gleam=ell(trunk,trim,0,1.751,-.127,.092,.005,.009,20);gleam.rotation.x=-.05;
+ // Sculpted original human head, exposed eye region, fabric lower face wrap,
+ // separate helmet shell, light-catching goggles and headset.
+ const faceMat=skin,eyeWhite=mat(0xd5d0bd,.65),iris=mat(female?0x433f32:0x3e5148,.35),eyeDark=mat(0x211c1c,.78);
+ shell(trunk,faceMat,[[1.55,.025,.036,-.014],[1.575,.048,.056,-.020],[1.61,.075,.076,-.025],[1.665,.098,.091,-.016],[1.715,.101,.098,-.009],[1.765,.103,.099,.002],[1.82,.080,.081,.006],[1.875,.005,.007,.012]],32);
+ shell(trunk,armor,[[1.765,.109,.109,.018],[1.79,.123,.12,.014],[1.83,.119,.117,.010],[1.865,.086,.093,.013],[1.899,.041,.047,.014],[1.909,.001,.001,.014]],32);
+ let brim=ell(trunk,carbon,0,1.771,-.013,.130,.024,.120,28);brim.rotation.x=-.11;
+ let goggles=ell(trunk,visor,0,1.798,-.084,.102,.031,.048,28);goggles.rotation.x=-.13;
+ let gleam=ell(trunk,trim,0,1.810,-.126,.080,.003,.006,24);gleam.rotation.x=-.10;
  for(const s of [-1,1]){
-  let rail=bevel(trunk,carbon,s*.113,1.782,.009,.032,.036,.12,.007);rail.rotation.y=s*.1;
-  for(let k=0;k<3;k++)ell(trunk,trim,s*.125,1.784,-.035+k*.035,.007,.007,.007,8);
-  ell(trunk,carbon,s*.107,1.723,.008,.029,.056,.041);
-  ell(trunk,accent,s*.125,1.724,.006,.014,.026,.025);
-  let jaw=ell(trunk,armor,s*.091,1.642,.003,.023,.069,.068);jaw.rotation.z=s*.10;
+   const eye=ell(trunk,eyeDark,s*.043,1.727,-.097,.032,.014,.010,18);eye.rotation.y=-s*.18;
+   let white=ell(trunk,eyeWhite,s*.043,1.728,-.105,.025,.008,.005,18);white.rotation.y=-s*.18;
+   ell(trunk,iris,s*.043,1.728,-.110,.009,.009,.004,18);ell(trunk,eyeDark,s*.043,1.728,-.113,.004,.005,.002,16);
+   let eyebrow=ell(trunk,hair,s*.044,1.746,-.102,.031,.005,.006,18);eyebrow.rotation.z=-s*.15;
+   let rail=bevel(trunk,carbon,s*.116,1.799,.012,.028,.031,.106,.005);rail.rotation.y=s*.1;
+   for(let k=0;k<3;k++)ell(trunk,trim,s*.132,1.799,-.027+k*.028,.006,.006,.006,10);
+   ell(trunk,carbon,s*.106,1.723,.008,.031,.060,.043);
+   ell(trunk,accent,s*.132,1.726,.006,.007,.018,.019);
+   let jaw=ell(trunk,armor,s*.093,1.641,.003,.018,.059,.059);jaw.rotation.z=s*.10;
  }
- shell(trunk,carbon,[[1.565,.044,.054,-.015],[1.61,.087,.088,-.025],[1.67,.108,.104,-.019],[1.705,.11,.10,-.008]],24);let mask=ell(trunk,carbon,0,1.655,-.082,.09,.056,.04,20);for(let i=0;i<3;i++)ell(trunk,trim,0,1.63+i*.012,-.119,.033,.003,.004,10);
+ ell(trunk,faceMat,0,1.700,-.103,.021,.035,.021,24);
+ shell(trunk,carbon,[[1.564,.038,.055,-.016],[1.607,.077,.084,-.023],[1.647,.095,.096,-.016],[1.673,.096,.092,-.013]],30);
+ let mask=ell(trunk,carbon,0,1.649,-.085,.087,.048,.037,26);
+ for(let i=0;i<4;i++)ell(trunk,trim,0,1.622+i*.012,-.119,.031,.0025,.003,16);
+ // Layered cloth seams and under-vest webbing, no sharp box-person silhouette.
+ for(const side of [-1,1]){
+  for(let i=0;i<5;i++){let p=ell(trunk,edge,side*.189,1.14+i*.043,-.096,.019,.007,.039,18);p.rotation.z=side*.17}
+  for(let i=0;i<4;i++){let buckle=bevel(trunk,trim,side*.103,1.085+i*.069,-.211,.028,.017,.009,.003);buckle.rotation.y=side*.10}
+ }
  if(female){
   
   let pony=ell(trunk,hair,.045,1.65,.155,.063,.15,.065);pony.rotation.z=-.25;
@@ -64,11 +79,11 @@ export function createAegis(parent,{female=false,team=null,software=false}={}){
  }else{let crest=ell(trunk,carbon,0,1.87,.009,.057,.045,.086);crest.rotation.x=.12}
  const arms=[],legs=[],limbParent=root;
  for(const s of [-1,1]){
-  let arm=limb(limbParent,cloth,[.055,.077,.082,.075,.059,.068,.061,.051,.04],software?14:20),pad=ell(limbParent,armor,0,0,0,.088,.105,.084),guard=ell(limbParent,armor,0,0,0,.058,.12,.053),hand=group(limbParent);
-  ell(hand,carbon,0,0,0,.047,.067,.043);ell(hand,armor,0,-.002,.027,.035,.045,.014);for(let i=0;i<3;i++)ell(hand,webbing,-.022+i*.022,-.013,.038,.009,.016,.006,8);
-  for(let i=0;i<3;i++){let finger=ell(hand,carbon,-.024+i*.024,-.035,-.014,.012,.032,.014,8);finger.rotation.x=-.65}
+  let arm=limb(limbParent,cloth,[.055,.077,.082,.075,.059,.068,.061,.051,.04],software?14:28),pad=ell(limbParent,armor,0,0,0,.088,.105,.084),guard=ell(limbParent,armor,0,0,0,.058,.12,.053),hand=group(limbParent);
+  ell(hand,carbon,0,0,0,.047,.067,.043);ell(hand,armor,0,-.002,.027,.035,.045,.014);for(let i=0;i<4;i++)ell(hand,webbing,-.022+i*.022,-.013,.038,.009,.016,.006,8);
+  for(let i=0;i<4;i++){let finger=ell(hand,carbon,-.024+i*.024,-.035,-.014,.012,.032,.014,8);finger.rotation.x=-.65}
   arms.push({s,arm,pad,guard,hand});
-  let leg=limb(limbParent,cloth,[.079,.104,.112,.098,.071,.078,.083,.066,.045],software?14:20),knee=ell(limbParent,armor,0,0,0,.070,.089,.05),shin=ell(limbParent,armor,0,0,0,.064,.125,.044),boot=group(limbParent);
+  let leg=limb(limbParent,cloth,[.079,.104,.112,.098,.071,.078,.083,.066,.045],software?14:28),knee=ell(limbParent,armor,0,0,0,.070,.089,.05),shin=ell(limbParent,armor,0,0,0,.064,.125,.044),boot=group(limbParent);
   ell(boot,carbon,0,.06,-.040,.078,.070,.132);ell(boot,armor,0,.115,.006,.068,.095,.071);
   ell(boot,carbon,0,.012,-.042,.080,.021,.137);for(let j=0;j<3;j++)bevel(boot,edge,0,.115+j*.013,-.070+j*.013,.077,.008,.018,.002);ell(boot,armor,0,.061,-.144,.059,.036,.024);for(let i=0;i<4;i++)bevel(boot,carbon,0,.079+i*.009,-.103+i*.017,.088,.008,.011,.002);
   legs.push({s,leg,knee,shin,boot})

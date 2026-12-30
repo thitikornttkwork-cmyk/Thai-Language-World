@@ -1,6 +1,16 @@
 import * as T from './vendor/three.module.min.js';
 // Original game-art geometry. No model downloads, no real-world weapon specifications.
+let highDetail=true;
+export function setModelDetail(v){highDetail=!!v}
 export function sculpt(rings,steps=18){
+ if(highDetail){
+  // Catmull-Rom cross sections with bounded radii: curved fabric, gloves and helmets.
+  const src=rings.map(a=>[a[0],a[1],a[2],a[3]||0]),dense=[];
+  const cat=(a,b,c,d,t)=>.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
+  for(let i=0;i<src.length-1;i++){const a=src[Math.max(0,i-1)],b=src[i],c=src[i+1],d=src[Math.min(src.length-1,i+2)];
+   for(let j=0;j<3;j++){let t=j/3;dense.push([b[0]+(c[0]-b[0])*t,Math.max(.001,cat(a[1],b[1],c[1],d[1],t)),Math.max(.001,cat(a[2],b[2],c[2],d[2],t)),cat(a[3],b[3],c[3],d[3],t)])}
+  }dense.push(src.at(-1));rings=dense;steps=Math.max(32,Math.round(steps*1.6));
+ }
  const pos=[],uv=[],idx=[];
  for(let i=0;i<rings.length;i++){const [y,rx,rz,off=0]=rings[i];for(let j=0;j<=steps;j++){let a=j/steps*Math.PI*2;pos.push(Math.cos(a)*rx,y,Math.sin(a)*rz+off);uv.push(j/steps,i/(rings.length-1))}}
  for(let i=0;i<rings.length-1;i++)for(let j=0;j<steps;j++){let a=i*(steps+1)+j,b=a+1,c=a+steps+1,d=c+1; if(rings[1][0]>rings[0][0])idx.push(a,c,b,b,c,d);else idx.push(a,b,c,b,d,c)}
@@ -9,7 +19,7 @@ export function sculpt(rings,steps=18){
 export function addMesh(parent,g,m,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
 export function bevel(parent,m,x,y,z,w,h,d,edge=.016){
  const c=Math.min(w,h)*.15,p=new T.Shape();p.moveTo(-w/2+c,-h/2);p.lineTo(w/2-c,-h/2);p.lineTo(w/2,-h/2+c);p.lineTo(w/2,h/2-c);p.lineTo(w/2-c,h/2);p.lineTo(-w/2+c,h/2);p.lineTo(-w/2,h/2-c);p.lineTo(-w/2,-h/2+c);p.closePath();
- const g=new T.ExtrudeGeometry(p,{depth:d,steps:1,bevelEnabled:true,bevelThickness:edge,bevelSize:edge,bevelSegments:2});g.translate(0,0,-d/2);return addMesh(parent,g,m,x,y,z)
+ const g=new T.ExtrudeGeometry(p,{depth:d,steps:1,bevelEnabled:true,bevelThickness:edge,bevelSize:edge,bevelSegments:highDetail?4:1});g.translate(0,0,-d/2);return addMesh(parent,g,m,x,y,z)
 }
 export function armorPlate(parent,m,x,y,z,w,h,d){const o=bevel(parent,m,x,y,z,w,h,d,Math.min(w,h)*.055);return o}
 export function createVanguard(parent,m,scale=1){
@@ -23,8 +33,8 @@ export function createVanguard(parent,m,scale=1){
  const blade=new T.MeshStandardMaterial({color:0xffffff,metalness:.72,roughness:.22,vertexColors:true,side:T.DoubleSide});blade.userData.baseColor='9ad2e9';addMesh(g,geo,blade);
  const guard=bevel(g,m.metal,0,.17,0,.31,.06,.095,.012);guard.rotation.z=.10;bevel(g,m.accent||m.amber,0,.19,0,.19,.047,.083,.009);
  let grip=addMesh(g,sculpt([[-.29,.027,.026],[-.24,.041,.038],[-.13,.042,.038],[.03,.039,.036],[.14,.029,.03]],12),m.rubber||m.glove);
- for(let i=0;i<7;i++){let band=addMesh(g,new T.TorusGeometry(.040,.006,5,14),m.metal,0,-.22+i*.051,0);band.rotation.x=Math.PI/2}
- addMesh(g,new T.SphereGeometry(.062,14,10),m.metal,0,-.28,0).scale.set(1,.72,.85);
+ for(let i=0;i<7;i++){let band=addMesh(g,new T.TorusGeometry(.040,.006,highDetail?9:5,highDetail?28:14),m.metal,0,-.22+i*.051,0);band.rotation.x=Math.PI/2}
+ addMesh(g,new T.SphereGeometry(.062,highDetail?28:14,highDetail?18:10),m.metal,0,-.28,0).scale.set(1,.72,.85);
  return g
 }
 export function sleeveBetween(parent,a,b,r,cloth,armor,trim){

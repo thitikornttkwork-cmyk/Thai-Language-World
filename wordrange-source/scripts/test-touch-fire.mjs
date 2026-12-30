@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+// Test the real isolated input handlers with a simulated pointer dispatcher.
+const text=fs.readFileSync('dist/game.js','utf8');
+const start=text.indexOf("$('fire').addEventListener('pointerdown'");
+const end=text.indexOf("$('utilityCycle').addEventListener",start);
+const handlers={},calls=[];
+const fire={setPointerCapture:id=>calls.push(['capture',id]),addEventListener:(name,fn)=>handlers[name]=fn};
+const reload={addEventListener:(name,fn)=>handlers['reload:'+name]=fn};
+const c=vm.createContext({$:id=>id==='fire'?fire:reload,playing:true,paused:false,battleVoting:()=>false,firePointer:null,fireHeld:false,touchShot:false,setMouseMode:v=>calls.push(['mouse',v]),centerAim:()=>calls.push(['center']),shoot:()=>calls.push(['shoot']),rotateTouch:(dx,dy)=>calls.push(['rotate',dx,dy]),requestReload:()=>calls.push(['reload'])});
+vm.runInContext(text.slice(start,end),c);
+const ev=(id,x=100,y=200,type='touch')=>({pointerId:id,pointerType:type,button:0,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
+handlers.pointerdown(ev(7));assert.equal(c.fireHeld,true);assert.equal(c.firePointer.id,7);assert.ok(calls.some(x=>x[0]==='shoot'));
+handlers.pointermove(ev(7,125,186));assert.deepEqual(calls.at(-1),['rotate',25,-14]);assert.equal(c.fireHeld,true);
+handlers.pointerdown(ev(12));assert.equal(c.firePointer.id,7);
+handlers.pointerup(ev(12));assert.equal(c.fireHeld,true);
+handlers.pointermove(ev(12,300,300));assert.deepEqual(calls.at(-1),['rotate',25,-14]);
+handlers.pointercancel(ev(7));assert.equal(c.fireHeld,false);assert.equal(c.firePointer,null);
+handlers.pointerdown(ev(9));handlers.lostpointercapture(ev(9));assert.equal(c.fireHeld,false);
+handlers['reload:click'](ev(3));assert.deepEqual(calls.at(-1),['reload']);
+assert.match(text,/settings\.weapon===0\|\|settings\.weapon===2\)\&\&fireHeld/);
+assert.match(text,/if\(ammo.cap\&\&ammo.count===0\&\&!ammo.loading\)requestReload\(\)/);
+console.log('PASS V14: touch FIRE hold, same-finger aim drag, independent pointer, cancellation, manual/automatic reload controls.');

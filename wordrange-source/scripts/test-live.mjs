@@ -108,3 +108,26 @@ for(const task of ['match','listen','synonym','antonym','sentence','spelling','r
 }
 now=sa.end;assert.equal((await sync(va)).status,'finished');
 console.log('PASS V13: shared physical target positions, one winner, no HUD choices, close-range requirement, same mode on every question, timeout leaves stage active, exact three-minute stage, voting majority and next stage, all seven modes, final scoreboard.');
+// V14 authoritative virtual magazines; reserve is unlimited, a reload is a timed action.
+time(13000);
+const ma=await api('join',{mode:'fight',name:'MagazineQA',weapon:0}),mb=await api('join',{mode:'fight',name:'ObserverQA',weapon:2});
+time(5300);let mag=await sync(ma,{weapon:0}),magSeq=0;
+const self=a=>a.players.find(p=>p.id===ma.me);
+assert.deepEqual(self(mag).magazines,[30,5,30]);assert.equal(mag.players.find(p=>p.id===mb.me).magazines,undefined);
+const fire=async(gear=0,extra={})=>sync(ma,{weapon:gear,action:{seq:++magSeq,gear,kind:'shot',...extra}});
+for(let i=0;i<30;i++){time(180);mag=await fire();assert.equal(self(mag).magazines[0],29-i)}
+const shotsAtEmpty=self(mag).shots;time(180);mag=await fire();assert.equal(mag.last_result.kind,'empty-magazine');assert.equal(self(mag).shots,shotsAtEmpty);
+mag=await sync(ma,{weapon:0,action:{seq:++magSeq,gear:0,kind:'reload'}});assert.equal(mag.last_result.kind,'reload');assert.equal(self(mag).reload_ms,1680);assert.equal(self(mag).magazines[0],0);
+let obs=await sync(mb);assert.ok(obs.players.find(p=>p.id===ma.me).reload_ms>0);
+time(700);mag=await fire();assert.equal(mag.last_result.kind,'reloading');assert.equal(self(mag).magazines[0],0);
+mag=await sync(ma,{weapon:2});assert.equal(self(mag).weapon,0);
+time(979);mag=await sync(ma,{weapon:0});assert.equal(self(mag).magazines[0],0);assert.equal(self(mag).reload_ms,1);
+time(1);mag=await sync(ma,{weapon:0});assert.equal(self(mag).magazines[0],30);assert.equal(self(mag).reload_ms,0);
+time(200);mag=await fire();assert.equal(self(mag).magazines[0],29);
+for(let i=0;i<5;i++){time(900);mag=await fire(1);assert.equal(self(mag).magazines[1],4-i)}
+time(900);mag=await fire(1);assert.equal(mag.last_result.kind,'empty-magazine');
+mag=await sync(ma,{weapon:1,action:{seq:++magSeq,gear:1,kind:'reload'}});assert.equal(self(mag).reload_ms,2100);time(2100);mag=await sync(ma,{weapon:1});assert.equal(self(mag).magazines[1],5);
+for(let i=0;i<30;i++){time(115);mag=await fire(2);assert.equal(self(mag).magazines[2],29-i)}
+mag=await sync(ma,{weapon:2,action:{seq:++magSeq,gear:2,kind:'reload'}});assert.equal(self(mag).reload_ms,1480);time(1480);mag=await sync(ma,{weapon:2});assert.deepEqual(self(mag).magazines,[29,5,30]);
+time(120);mag=await fire(2);assert.equal(self(mag).magazines[2],29);
+console.log('PASS V14: 30/5/30 capacities, automatic-fire action cadence, empty-magazine rejection, per-weapon reserve, timed reload, no firing or switching during reload, remote reload state, unlimited reserve and retention across equipment changes.');

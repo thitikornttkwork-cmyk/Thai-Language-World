@@ -1,5 +1,5 @@
 // Shared, anonymous arcade rooms. The room revision is the authority for every claim.
-const LIVE_MAX=8,LIVE_MS=180000,LIVE_COUNTDOWN=5000,LIVE_HOLD=12000,LIVE_STALE=15000,LIVE_SCHEMA=5;
+const LIVE_MAX=8,LIVE_MS=180000,LIVE_COUNTDOWN=5000,LIVE_HOLD=12000,LIVE_STALE=15000,LIVE_SCHEMA=6;
 const liveClamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const liveAngle=n=>Math.atan2(Math.sin(n),Math.cos(n));
 const liveMode=s=>['race','fight','battle','battle-team','battle-bots','battle-team-bots'].includes(s);
@@ -7,7 +7,15 @@ const wordMode=s=>s!=='fight',teamMode=s=>s.includes('-team'),botMode=s=>s.inclu
 const paceValue=n=>[.8,1,1.2].includes(Number(n))?Number(n):1;
 const packValue=p=>PACKS.some(x=>x.id===p)?p:'all';
 // All values are fictional arcade tuning, not real-world equipment specs.
-const WR_LOADOUT=[{interval:170,damage:34,burst:3},{interval:850,damage:65,burst:1},{interval:105,damage:22,burst:4},{interval:460,damage:40,burst:1}];
+const WR_LOADOUT=[{interval:170,damage:34,burst:4,magazine:30,reload:1680},{interval:850,damage:65,burst:1,magazine:5,reload:2100},{interval:105,damage:22,burst:5,magazine:30,reload:1480},{interval:460,damage:40,burst:1,magazine:0,reload:0}];
+const newMagazines=()=>WR_LOADOUT.slice(0,3).map(w=>w.magazine);
+function tickReload(p,now){
+ p.magazines??=newMagazines();if(p.reloadEnd&&now>=p.reloadEnd){p.magazines[p.reloadGear]=WR_LOADOUT[p.reloadGear].magazine;p.reloadGear=null;p.reloadEnd=0}
+}
+function beginReload(p,now){
+ tickReload(p,now);const rule=WR_LOADOUT[p.weapon];if(!rule?.magazine||p.reloadEnd||p.magazines[p.weapon]>=rule.magazine)return false;
+ p.reloadGear=p.weapon;p.reloadEnd=now+rule.reload;return true;
+}
 const WR_UTIL={smoke:{life:5500,ring:3.0},flash:{life:1900,ring:4.0},burst:{life:850,ring:3.2}};
 const newUtilities=()=>({smoke:1,flash:1,burst:1});
 const TEAM_NAMES=['Azure','Ember'];
@@ -17,7 +25,7 @@ function liveHumans(s,now){return s.players.filter(p=>!p.bot&&liveAwake(p,now))}
 function liveStatus(s,now){return s.end&&now>=s.end?'finished':s.start?(now<s.start?'countdown':'running'):'waiting'}
 function liveSpawn(s,p,now){let others=s.players.filter(q=>q.id!==p.id&&liveAwake(q,now)&&!q.respawn);let best=-1,chosen;
  for(const a of ARENA.spawns){let dis=others.length?Math.min(...others.map(q=>Math.hypot(q.x-a[0],q.z-a[1]))):0;if(dis>best){best=dis;chosen=a}}
- p.x=chosen[0];p.z=chosen[1];p.yaw=p.z<-13?Math.PI:0;p.hp=100;p.guard=false;p.guardEnergy=100;p.guardAt=now;p.parryUntil=0;p.guardHitAt=0;p.utility=newUtilities();p.blinded=0;p.credit=1;p.creditAt=now;p.creditGear=p.weapon;p.respawn=0;p.shield=now+2500;p.spawn=(p.spawn||0)+1;p.moveAt=now;
+ p.x=chosen[0];p.z=chosen[1];p.yaw=p.z<-13?Math.PI:0;p.hp=100;p.guard=false;p.guardEnergy=100;p.guardAt=now;p.parryUntil=0;p.guardHitAt=0;p.utility=newUtilities();p.magazines=newMagazines();p.reloadGear=null;p.reloadEnd=0;p.blinded=0;p.credit=1;p.creditAt=now;p.creditGear=p.weapon;p.respawn=0;p.shield=now+2500;p.spawn=(p.spawn||0)+1;p.moveAt=now;
 }
 function liveTeam(s,now){if(!teamMode(s.mode))return null;const n=[0,0];for(const p of s.players)if(liveAwake(p,now))n[p.team]++;return n[0]<=n[1]?0:1}
 function makePlayer(s,now,opts){let p={id:opts.id,hash:opts.hash||'',name:opts.name,operator:opts.operator==='female'?'female':'male',weapon:Number.isInteger(opts.weapon)?liveClamp(opts.weapon,0,3):0,guard:false,bot:!!opts.bot,team:liveTeam(s,now),seen:now,left:false,score:0,round:0,shots:0,correct:0,words:0,streak:0,tags:0,deaths:0,action:0,lastShot:0,result:null,results:[],spawn:0,think:now+1000};liveSpawn(s,p,now);return p}
@@ -133,7 +141,7 @@ function utilityAction(s,p,a,now){
  for(const q of s.players){if(!hostile(s,p,q,now)||Math.hypot(x-q.x,z-q.z)>rule.ring||!arenaSegmentOpen(x,z,q.x,q.z))continue;if(type==='flash'){q.blinded=now+rule.life;liveEvent(s,'dazzled',p,q,now)}else if(type==='burst')harm(s,p,q,now,55,'burst')}
  return {kind:'utility',ok:true,utility:type,zone:zone.id}
 }
-function spendShot(p,now){const gear=p.weapon,rule=WR_LOADOUT[gear];if(!rule)return false;const last=p.creditAt??now;let credit=p.creditGear===gear?Math.min(rule.burst,(p.credit??1)+Math.max(0,now-last)/rule.interval):1;p.creditAt=now;p.creditGear=gear;p.credit=credit;if(credit<1)return false;p.credit=credit-1;p.lastShot=now;return true}
+function spendShot(p,now){tickReload(p,now);const gear=p.weapon,rule=WR_LOADOUT[gear];if(!rule||p.reloadEnd||rule.magazine&&p.magazines[gear]<=0)return false;const last=p.creditAt??now;let credit=p.creditGear===gear?Math.min(rule.burst,(p.credit??1)+Math.max(0,now-last)/rule.interval):1;p.creditAt=now;p.creditGear=gear;p.credit=credit;if(credit<1)return false;p.credit=credit-1;p.lastShot=now;if(rule.magazine)p.magazines[gear]--;return true}
 function addBots(s,now){if(!botMode(s.mode))return;let humans=liveHumans(s,now).length;if(!humans)return;let count=Math.min(3,4-humans);for(let i=0;i<count;i++){
   let id='bot-'+i;if(s.players.some(p=>p.id===id))continue;
   s.players.push(makePlayer(s,now,{id,name:['BOT Nova','BOT Echo','BOT Orion'][i],operator:i%2?'female':'male',weapon:i===2?3:i,bot:true}));
@@ -145,10 +153,10 @@ function botTick(s,now){if(!botMode(s.mode)||now-s.botAt<160||battleMode(s.mode)
   const target=rival||near||choose(ARENA.spawns,r);let tx=target.x??target[0],tz=target.z??target[1],dx=tx-p.x,dz=tz-p.z,dist=Math.hypot(dx,dz);
   if(blade)p.guard=false;
   if(dist>2){let a=Math.atan2(dz,dx),speed=2.15*s.pace*dt;for(let angle of [0,.85,-.85,1.6,-1.6,Math.PI]){let x=p.x+Math.cos(a+angle)*speed,z=p.z+Math.sin(a+angle)*speed;if(arenaOpen(x,z)){p.x=x;p.z=z;p.yaw=Math.atan2(-Math.cos(a+angle),-Math.sin(a+angle));break}}}
-  if(p.think>now)continue;p.think=now+1800+r()*2600;
+  if(p.think>now)continue;if(!blade&&(p.reloadEnd||p.magazines[p.weapon]<=0)){if(!p.reloadEnd)beginReload(p,now);continue}p.think=now+1800+r()*2600;
   if(blade){if(near&&Math.hypot(near.x-p.x,near.z-p.z)<2.6&&arenaSegmentOpen(p.x,p.z,near.x,near.z)&&r()<.7){p.shots++;claim(s,p,near,now);continue}if(rival&&dist<=2.6&&!p.guard&&arenaSegmentOpen(p.x,p.z,rival.x,rival.z)){p.yaw=Math.atan2(p.x-rival.x,p.z-rival.z);p.shots++;tag(s,p,rival,now,true)}continue}
-  if(near&&dist<6.5&&arenaSegmentOpen(p.x,p.z,near.x,near.z)&&r()<.83){p.shots++;claim(s,p,near,now);continue}
-  let q=opponents.find(q=>Math.hypot(p.x-q.x,p.z-q.z)<8&&arenaSegmentOpen(p.x,p.z,q.x,q.z));if(q&&r()<.45){p.yaw=Math.atan2(p.x-q.x,p.z-q.z);p.shots++;if(!smokeBetween(s,p.x,p.z,q.x,q.z,now))tag(s,p,q,now,false,p.weapon===1&&r()<.45)}
+  if(near&&dist<6.5&&arenaSegmentOpen(p.x,p.z,near.x,near.z)&&r()<.83&&spendShot(p,now)){p.shots++;claim(s,p,near,now);continue}
+  let q=opponents.find(q=>Math.hypot(p.x-q.x,p.z-q.z)<8&&arenaSegmentOpen(p.x,p.z,q.x,q.z));if(q&&r()<.45&&spendShot(p,now)){p.yaw=Math.atan2(p.x-q.x,p.z-q.z);p.shots++;if(!smokeBetween(s,p.x,p.z,q.x,q.z,now))tag(s,p,q,now,false,p.weapon===1&&r()<.45)}
  }
 }
 function liveTick(s,now){
@@ -158,14 +166,14 @@ function liveTick(s,now){
   if(h<(botMode(s.mode)?1:2)&&s.start&&now<s.start){s.start=0;s.end=0}
  }
  if(liveStatus(s,now)==='running'){
-  s.zones=(s.zones||[]).filter(z=>z.end>now);for(const p of s.players)chargeGuard(p,now);
+  s.zones=(s.zones||[]).filter(z=>z.end>now);for(const p of s.players){chargeGuard(p,now);tickReload(p,now)}
   if(battleMode(s.mode))tickBattle(s,now);else if(wordMode(s.mode)&&!s.targets.length){for(let i=0;i<8;i++)s.targets.push(spawnWord(s,i,now));s.botAt=now}
   for(const p of s.players)if(p.respawn&&p.respawn<=now&&liveAwake(p,now))liveSpawn(s,p,now);
   botTick(s,now);
  }
 }
 function livePublic(s,now,p){
- const status=liveStatus(s,now),players=s.players.map(q=>({id:q.id,name:q.name,operator:q.operator,weapon:q.weapon,guard:q.weapon===3&&(q.parryUntil||0)>now,guardEnergy:Math.round(q.guardEnergy??100),blinded:Math.max(0,(q.blinded||0)-now),utility:q.id===p?.id?(q.utility||newUtilities()):undefined,bot:q.bot,team:q.team,x:q.x,z:q.z,yaw:q.yaw,hp:q.hp,respawn:q.respawn,shield:q.shield,spawn:q.spawn,score:q.score,round:q.round,shots:q.shots,correct:q.correct,words:q.words,tags:q.tags,deaths:q.deaths,online:liveAwake(q,now)}));
+ const status=liveStatus(s,now),players=s.players.map(q=>({id:q.id,name:q.name,operator:q.operator,weapon:q.weapon,guard:q.weapon===3&&(q.parryUntil||0)>now,guardEnergy:Math.round(q.guardEnergy??100),blinded:Math.max(0,(q.blinded||0)-now),utility:q.id===p?.id?(q.utility||newUtilities()):undefined,magazines:q.id===p?.id?(q.magazines||newMagazines()):undefined,reload_gear:q.reloadGear??null,reload_ms:Math.max(0,(q.reloadEnd||0)-now),bot:q.bot,team:q.team,x:q.x,z:q.z,yaw:q.yaw,hp:q.hp,respawn:q.respawn,shield:q.shield,spawn:q.spawn,score:q.score,round:q.round,shots:q.shots,correct:q.correct,words:q.words,tags:q.tags,deaths:q.deaths,online:liveAwake(q,now)}));
  players.sort((a,b)=>b.score-a.score||b.words-a.words||a.deaths-b.deaths||a.name.localeCompare(b.name));
  const teams=teamMode(s.mode)?TEAM_NAMES.map((name,team)=>({team,name,score:players.filter(q=>q.team===team).reduce((a,q)=>a+q.score,0),words:players.filter(q=>q.team===team).reduce((a,q)=>a+q.words,0)})):[];
  // The correct/incorrect flag is intentionally not sent.
@@ -174,7 +182,7 @@ function livePublic(s,now,p){
 }
 function liveMove(s,p,b,now){
  if(p.respawn)return;let x=Number(b.x),z=Number(b.z),yaw=Number(b.yaw),weapon=Number(b.weapon);
- if(Number.isInteger(weapon)&&weapon>=0&&weapon<=(3))p.weapon=weapon;
+ tickReload(p,now);if(!p.reloadEnd&&Number.isInteger(weapon)&&weapon>=0&&weapon<=(3))p.weapon=weapon;
  chargeGuard(p,now);p.guard=false;p.focus=p.weapon===1&&b.focus===true;
  if(Number.isFinite(yaw))p.yaw=liveAngle(yaw);
  if(!Number.isFinite(x)||!Number.isFinite(z))return;
@@ -191,7 +199,12 @@ function liveAction(s,p,a,now){
   if(battleMode(s.mode)&&s.battle?.phase==='vote'){result.kind=(a.kind==='word'||a.kind==='word-slash')?'claimed':'intermission';return}
   if(p.respawn)return;
   if(a.kind==='utility'){result={seq:a.seq,...utilityAction(s,p,a,now)};return}
-  if(p.blinded>now||(a.gear!=null&&a.gear!==p.weapon)||!spendShot(p,now))return;
+  tickReload(p,now);
+  if(a.kind==='reload'){if((a.gear==null||a.gear===p.weapon)&&beginReload(p,now))result={seq:a.seq,ok:true,kind:'reload',gear:p.weapon};return}
+  if(p.blinded>now||(a.gear!=null&&a.gear!==p.weapon))return;
+  if(p.reloadEnd){result.kind='reloading';return}
+  if(WR_LOADOUT[p.weapon].magazine&&p.magazines[p.weapon]<=0){result.kind='empty-magazine';return}
+  if(!spendShot(p,now)){result.kind='cooldown';return}
   p.shots++;
   if((a.kind==='word'||a.kind==='word-slash')&&wordMode(s.mode)){
    if((a.kind==='word-slash')!==(p.weapon===3))return;

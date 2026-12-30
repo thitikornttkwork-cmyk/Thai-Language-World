@@ -268,3 +268,18 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;-webki
 #battleChoices{display:none!important}#app.battle-round #prompt{pointer-events:none}#app.battle-round #replay{pointer-events:auto}#app.battle-round #question{font-size:clamp(15px,2.8vw,26px)}
 @media(max-width:650px) and (orientation:portrait){#app.battle-round #feedback{top:calc(var(--hudT) + 173px)}}
 @media(orientation:landscape) and (max-height:580px){#app.battle-round #question{font-size:clamp(13px,2.4vw,21px)}}
+
+/* V14: compact ammo counter and reload key; pointer-captured fire-drag is independent of look/move. */
+.weapon-hud #ammoText{display:block!important;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px;letter-spacing:.015em;color:#c8ecd8;font-weight:750;line-height:1.15}
+.weapon-hud #ammoText.low-ammo{color:#ffcf83}
+.weapon-hud #reload{position:relative;overflow:hidden;color:#f7d193;touch-action:none;min-width:36px}
+.weapon-hud #reload[hidden]{display:none!important}
+.weapon-hud #reload:disabled{opacity:.53}.weapon-hud #reload.reloading{opacity:1;background:linear-gradient(90deg,#366554 var(--reload-fill,0%),#172e3a var(--reload-fill,0%))}
+.touch-actions #fire{touch-action:none!important;user-select:none;-webkit-touch-callout:none}.touch-actions #fire:active{border-color:#fff4c7;background:#36504c}
+@media(pointer:coarse),(max-width:800px),(max-height:520px){
+ .weapon-hud{max-width:min(60vw,240px);gap:5px;padding:4px 5px 4px 8px}
+ .weapon-hud #ammoText{font-size:11px;display:block!important}
+ .weapon-hud #reload,.weapon-hud #switchWeapon{width:36px;height:36px;min-width:36px;font-size:20px}
+ #app.sword-equipped .weapon-hud #ammoText{font-size:9px}
+}
+@media(orientation:landscape) and (max-height:600px){.weapon-hud{max-width:210px}}

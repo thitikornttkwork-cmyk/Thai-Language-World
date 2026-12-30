@@ -90,20 +90,20 @@ export function createAegis(parent,{female=false,team=null,software=false}={}){
  const flash=mesh(prop,new T.OctahedronGeometry(.095),new T.MeshBasicMaterial({color:0xffd891}),0,.067,-.60);flash.visible=false;
  const sword=createVanguard(root,{metal:trim,amber:accent,accent,rubber:carbon},.77);
  if(!software)mergeRigid(trunk);
- function pose({move=0,phase=0,weapon=0,guard=false,slash=0,flash:shot=0}={}){
+ function pose({move=0,phase=0,weapon=0,guard=false,slash=0,flash:shot=0,reload=0}={}){
   const bob=Math.abs(Math.sin(phase))*move*.025;trunk.position.y=bob;
   for(const a of legs){let angle=phase+(a.s>0?Math.PI:0),stride=Math.sin(angle)*move*.18,lift=Math.max(0,Math.cos(angle))*move*.10;
    const hip=V(a.s*.104*w,.82+bob,0),ankle=V(a.s*.118,.113+lift,stride),k=V(a.s*.121,.45+lift*.38,stride*.47-.085*move-.018);
    a.leg.update(hip,k,ankle);a.knee.position.copy(k);a.knee.position.z-=.049;a.shin.position.copy(k).lerp(ankle,.48);a.shin.position.z-=.049;a.shin.quaternion.setFromUnitVectors(V(0,1,0),k.clone().sub(ankle).normalize());a.boot.position.set(ankle.x,lift,ankle.z);a.boot.rotation.x=lift*.60;
   }
-  prop.position.set(.105,1.23+bob,-.285);prop.rotation.x=shot>0?-.06:0;weapons.forEach((g,i)=>g.visible=i===weapon);prop.visible=weapon!==3;flash.visible=shot>0;
+  prop.position.set(.105,1.23+bob,-.285);prop.rotation.x=(shot>0?-.06:0)+reload*.44;prop.rotation.z=-reload*.28;prop.position.y-=reload*.11;weapons.forEach((g,i)=>g.visible=i===weapon);prop.visible=weapon!==3;flash.visible=shot>0;
   sword.visible=weapon===3;const sw=Math.sin(Math.min(1,slash)*Math.PI);
   sword.position.set(guard?.11:.225-sw*.13,1.14+bob+(guard?.13:sw*.08),-.31-sw*.13);
   sword.rotation.set(guard?-.20:-.58+sw*.50,0,guard?1.19:-.51+sw*2.45);
   for(const a of arms){
    const shoulder=V(a.s*.235*w,1.424+bob,0),elbow=weapon===3?(a.s>0?V(.29,1.17+bob,-.11):V(-.285,1.17+bob,-.10)):V(a.s*(a.s>0?.245:.208),1.145+bob,a.s>0?-.055:-.23);
    const wrist=weapon===3?(a.s>0?sword.position.clone():guard?V(.02,1.28+bob,-.37):V(-.24,1.08+bob,-.18)):(a.s>0?V(.105,1.19+bob,-.277):V(.067,1.25+bob,-.50));
-   a.arm.update(shoulder,elbow,wrist);a.pad.position.copy(shoulder).lerp(elbow,.18);a.pad.quaternion.setFromUnitVectors(V(0,1,0),shoulder.clone().sub(elbow).normalize());a.guard.position.copy(elbow).lerp(wrist,.48);a.guard.quaternion.setFromUnitVectors(V(0,1,0),elbow.clone().sub(wrist).normalize());a.hand.position.copy(wrist);a.hand.quaternion.setFromUnitVectors(V(0,-1,0),wrist.clone().sub(elbow).normalize());
+   if(weapon!==3&&reload>0){wrist.y-=reload*(a.s>0?.11:.24);wrist.z+=reload*(a.s>0?.035:.18);if(a.s<0)wrist.x-=reload*.08}a.arm.update(shoulder,elbow,wrist);a.pad.position.copy(shoulder).lerp(elbow,.18);a.pad.quaternion.setFromUnitVectors(V(0,1,0),shoulder.clone().sub(elbow).normalize());a.guard.position.copy(elbow).lerp(wrist,.48);a.guard.quaternion.setFromUnitVectors(V(0,1,0),elbow.clone().sub(wrist).normalize());a.hand.position.copy(wrist);a.hand.quaternion.setFromUnitVectors(V(0,-1,0),wrist.clone().sub(elbow).normalize());
   }
  }
  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});pose();return {root,pose};

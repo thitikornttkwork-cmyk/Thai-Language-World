@@ -11,7 +11,7 @@ let t=aa.targets.find(t=>WORDS.find(w=>w.word===t.word).thai===t.thai);assert.ok
 await fixture('race',s=>{for(const p of s.players){p.x=t.x;p.z=t.z;p.seen=now;p.moveAt=now}let x=s.targets.find(x=>x.id===t.id);x.ready=0});
 time(800);let action={kind:'word',target:t.id,seq:1};const [x,y]=await Promise.all([sync(a,{action}),sync(b,{action})]);assert.equal([x.last_result.kind,y.last_result.kind].filter(x=>x==='word').length,1);assert.equal([x.last_result.kind,y.last_result.kind].filter(x=>x==='claimed').length,1);let final=await sync(a);assert.equal(final.players.reduce((s,p)=>s+p.score,0),100);assert.ok(!final.targets.some(q=>q.id===t.id));assert.equal(final.targets.length,8);assert.deepEqual(final.targets,(await sync(b)).targets);
 await sync(a,{action});assert.equal((await sync(a)).players.reduce((s,p)=>s+p.score,0),100);await api('sync',{...session(b),token:'forged'},401);
-const c=await api('join',{mode:'battle-team-bots',name:'TeamQA',pace:.8});assert.equal(c.status,'countdown');assert.equal(c.active,1);assert.equal(c.bots,3);assert.equal(c.teams.length,2);assert.equal(c.players.filter(p=>p.team===0).length,2);time(5300);let cc=await sync(c);assert.equal(cc.status,'running');assert.equal(cc.targets.length,8);assert.equal(new Set(cc.targets.map(t=>t.task)).size,1);assert.equal(cc.battle.modes.length,7);assert.equal(cc.battle.choices.length,4);assert.equal(new Set(cc.targets.map(t=>t.letter)).size,4);assert.ok(cc.targets.every(t=>t.question&&t.answer&& !('correct' in t)&&!('solution' in t)));assert.ok(cc.targets.every(t=>t.question===cc.battle.question&&t.roundId===cc.battle.id));
+const c=await api('join',{mode:'battle-team-bots',name:'TeamQA',pace:.8});assert.equal(c.status,'countdown');assert.equal(c.active,1);assert.equal(c.bots,3);assert.equal(c.teams.length,2);assert.equal(c.players.filter(p=>p.team===0).length,2);time(5300);let cc=await sync(c);assert.equal(cc.status,'running');assert.equal(cc.targets.length,4);assert.equal(new Set(cc.targets.map(t=>t.task)).size,1);assert.equal(cc.battle.modes.length,7);assert.ok(!('choices' in cc.battle));assert.equal(new Set(cc.targets.map(t=>t.letter)).size,4);assert.ok(cc.targets.every(t=>t.question&&t.answer&& !('correct' in t)&&!('solution' in t)));assert.ok(cc.targets.every(t=>t.question===cc.battle.question&&t.roundId===cc.battle.id));
 let ally=cc.players.find(p=>p.id!==c.me&&p.team===cc.players.find(p=>p.id===c.me).team);await fixture(c.mode,s=>{let p=s.players.find(x=>x.id===c.me),q=s.players.find(x=>x.id===ally.id);Object.assign(p,{x:-10,z:0,seen:now});Object.assign(q,{x:-10,z:-3,shield:0});s.botAt=now;s.players.filter(x=>x.bot).forEach(x=>x.think=now+100000)});cc=await sync(c,{action:{seq:1,kind:'shot',target:ally.id}});assert.equal(cc.last_result.ok,false);assert.equal(cc.players.find(p=>p.id===ally.id).hp,100);
 const d=await api('join',{mode:'fight',name:'FighterA'}),e=await api('join',{mode:'fight',name:'FighterB'});time(5200);await fixture('fight',s=>{for(let [i,p] of s.players.entries())Object.assign(p,{x:-10,z:-2-i*3,seen:now,moveAt:now,shield:0})});
 for(let i=1;i<=3;i++){time(500);let r=await sync(d,{action:{seq:i,kind:'shot',target:e.me}});assert.equal(r.last_result.ok,true);if(i===3){assert.equal(r.last_result.kind,'eliminate');assert.equal(r.players.find(p=>p.id===d.me).score,1)}}
@@ -44,8 +44,8 @@ time(950);await fixture('battle',s=>{s.players[1].hp=100});
 r=await sync(swordA,{weapon:1,action:{seq:14,kind:'shot',target:swordB.me,gear:1,focus:true}});assert.equal(r.last_result.kind,'eliminate');
 time(3100);await sync(swordB);await fixture('battle',s=>{let p=s.players[0],q=s.players[1];Object.assign(p,{x:-10,z:-2,seen:now,moveAt:now,shield:0});Object.assign(q,{x:-10,z:-4,seen:now,moveAt:now,shield:0,hp:100});let t=s.targets.find(t=>t.correct);Object.assign(t,{x:-10,z:-3,ready:0});});
 const swordTarget=(await sync(swordA)).targets.find(t=>t.x===-10&&t.z===-3);
-r=await sync(swordA,{weapon:3,action:{seq:15,kind:'word-slash',target:swordTarget.id,gear:3}});assert.equal(r.last_result.kind,'word');assert.equal(r.battle.phase,'vote');
-await fixture('battle',s=>{s.battle.deadline=now-1});await sync(swordA);
+r=await sync(swordA,{weapon:3,action:{seq:15,kind:'word-slash',target:swordTarget.id,gear:3}});assert.equal(r.last_result.kind,'word');assert.equal(r.battle.phase,'question');assert.equal(r.battle.questionNumber,2);
+await sync(swordA);
 time(600);r=await sync(swordA,{weapon:3,action:{seq:16,kind:'utility',utility:'smoke',x:-10,z:-3}});assert.equal(r.last_result.kind,'utility');assert.equal(r.zones[0].type,'smoke');assert.equal(r.players.find(x=>x.id===swordA.me).utility.smoke,0);
 time(600);r=await sync(swordA,{weapon:0,action:{seq:17,kind:'shot',target:swordB.me,gear:0}});assert.equal(r.last_result.kind,'smoke');
 time(600);r=await sync(swordA,{action:{seq:18,kind:'utility',utility:'flash',x:-10,z:-4}});assert.equal(r.last_result.kind,'utility');assert.ok(r.players.find(x=>x.id===swordB.me).blinded>0);assert.equal((await sync(swordB)).zones.length,2);
@@ -63,7 +63,7 @@ console.log('PASS V12 auto parry, finite energy and recharge; rear hit damages t
 const va=await api('join',{mode:'battle-team',name:'VoteAlice',pack:'academic'}),vb=await api('join',{mode:'battle-team',name:'VoteBob',pack:'daily'});
 assert.equal(va.room,vb.room);time(5300);
 let sa=await sync(va),sb=await sync(vb);assert.deepEqual(sa.battle,sb.battle);assert.deepEqual(sa.targets,sb.targets);
-assert.equal(sa.battle.phase,'question');assert.equal(sa.battle.choices.length,4);assert.equal(new Set(sa.battle.choices.map(c=>c.text)).size,4);assert.equal(sa.battle.modes.length,7);assert.ok(sa.targets.every(t=>t.question===sa.battle.question&&!('word' in t)&&!('correct' in t)&&!('solution' in t)));
+assert.equal(sa.battle.phase,'question');assert.ok(!('choices' in sa.battle));assert.equal(new Set(sa.targets.map(c=>c.answer)).size,4);assert.equal(sa.battle.modes.length,7);assert.ok(sa.targets.every(t=>t.question===sa.battle.question&&!('word' in t)&&!('correct' in t)&&!('solution' in t)));
 let seqA=0,seqB=0;
 const getState=async mode=>JSON.parse((await DB.prepare('SELECT * FROM live_rooms WHERE mode=?').bind(mode).first()).state_json);
 let internal=await getState(va.mode),bad=internal.targets.find(t=>!t.correct),good=internal.targets.find(t=>t.correct);
@@ -71,21 +71,40 @@ await fixture(va.mode,s=>{s.players.forEach(p=>Object.assign(p,{x:-10,z:-1,seen:
 time(500);sa=await sync(va,{action:{seq:++seqA,kind:'word',target:bad.id}});assert.equal(sa.last_result.kind,'wrong');assert.ok(!('solution' in sa.last_result)&&!('word' in sa.last_result));assert.equal(sa.battle.phase,'question');assert.equal(sa.players.find(p=>p.id===va.me).score,25);
 time(500);sa=await sync(va,{action:{seq:++seqA,kind:'word',target:bad.id}});assert.equal(sa.last_result.kind,'retry');assert.equal(sa.players.find(p=>p.id===va.me).score,25);
 time(500);let pair=await Promise.all([sync(va,{action:{seq:++seqA,kind:'word',target:good.id}}),sync(vb,{action:{seq:++seqB,kind:'word',target:good.id}})]);assert.equal(pair.filter(d=>d.last_result.kind==='word').length,1);assert.equal(pair.filter(d=>d.last_result.kind==='claimed').length,1);
-sa=await sync(va);sb=await sync(vb);assert.equal(sa.battle.phase,'vote');assert.equal(sa.battle.result.answer,internal.battle.answer);assert.deepEqual(sa.battle.result,sb.battle.result);assert.equal(sa.targets.length,0);
+sa=await sync(va);sb=await sync(vb);
+assert.equal(sa.battle.phase,'question');assert.equal(sa.battle.task,internal.battle.task);assert.equal(sa.battle.number,1);assert.equal(sa.battle.questionNumber,2);assert.equal(sa.battle.solved,1);assert.deepEqual(sa.battle,sb.battle);assert.deepEqual(sa.targets,sb.targets);assert.equal(sa.targets.length,4);assert.ok(sa.targets.every(t=>!internal.targets.some(o=>o.id===t.id)));
+const stageStart=sa.start,stageEnd=stageStart+180000;
+assert.equal(sa.end-stageStart,564000);
+assert.equal(sa.battle.remaining_ms,stageEnd-now);
+assert.equal(sa.battle.duration_ms,180000);
+// No voting before the full three minutes. A distant target cannot be claimed.
+sa=await sync(va,{action:{seq:++seqA,kind:'vote',roundId:sa.battle.id,task:'listen'}});assert.equal(sa.last_result.ok,false);
+internal=await getState(va.mode);let distant=internal.targets.find(t=>t.correct);
+await fixture(va.mode,s=>{let p=s.players.find(p=>p.id===va.me);p.x=distant.x<0?10:-10;p.z=distant.z; p.seen=now; p.moveAt=now;let t=s.targets.find(x=>x.id===distant.id);t.ready=0});
+time(500);sa=await sync(va,{action:{seq:++seqA,kind:'word',target:distant.id}});assert.equal(sa.last_result.ok,false);assert.equal(sa.battle.questionNumber,2);
+// A single question timeout must not open the vote.
+await fixture(va.mode,s=>{s.battle.deadline=now-1});
+sa=await sync(va);assert.equal(sa.battle.phase,'question');assert.equal(sa.battle.task,internal.battle.task);assert.equal(sa.battle.questionNumber,3);assert.equal(sa.battle.remaining_ms,stageEnd-now);
+// Exact stage boundary triggers the only vote.
+now=stageEnd-5;await fixture(va.mode,s=>s.players.forEach(p=>p.seen=now));sa=await sync(va);assert.equal(sa.battle.phase,'question');
+time(5);sa=await sync(va);sb=await sync(vb);assert.equal(sa.battle.phase,'vote');assert.deepEqual(sa.battle.result,sb.battle.result);assert.equal(sa.battle.result.solved,1);assert.equal(sa.targets.length,0);
 const firstRound=sa.battle.id;
 sa=await sync(va,{action:{seq:++seqA,kind:'shot',target:vb.me}});assert.equal(sa.last_result.kind,'intermission');assert.equal(sa.players.find(p=>p.id===vb.me).hp,100);
 sa=await sync(va,{action:{seq:++seqA,kind:'vote',roundId:firstRound,task:'listen'}});assert.equal(sa.battle.myVote,'listen');assert.equal(sa.battle.votes.listen,1);
 sb=await sync(vb,{action:{seq:++seqB,kind:'vote',roundId:firstRound,task:'reverse'}});assert.equal(sb.battle.myVote,'reverse');
 sa=await sync(va,{action:{seq:++seqA,kind:'vote',roundId:firstRound,task:'reverse'}});assert.equal(sa.battle.votes.reverse,2);assert.equal(sa.battle.votes.listen,0);
-time(9100);sa=await sync(va);sb=await sync(vb);assert.equal(sa.battle.task,'reverse');assert.equal(sa.battle.number,2);assert.deepEqual(sa.battle,sb.battle);
+time(12000);sa=await sync(va);sb=await sync(vb);assert.equal(sa.battle.task,'reverse');assert.equal(sa.battle.number,2);assert.equal(sa.battle.remaining_ms,180000);assert.deepEqual(sa.battle,sb.battle);
 sa=await sync(va,{action:{seq:++seqA,kind:'vote',roundId:firstRound,task:'listen'}});assert.equal(sa.last_result.ok,false);
-for(const task of ['match','listen','synonym','antonym','sentence','spelling']){
- await fixture(va.mode,s=>{s.battle.deadline=now-1;s.players.forEach(p=>p.seen=now)});
- sa=await sync(va);assert.equal(sa.battle.phase,'vote');assert.equal(sa.battle.result.reason,'timeout');
- const id=sa.battle.id;sa=await sync(va,{action:{seq:++seqA,kind:'vote',roundId:id,task}});assert.equal(sa.last_result.ok,true);
- sb=await sync(vb,{action:{seq:++seqB,kind:'vote',roundId:id,task}});assert.equal(sb.battle.votes[task],2);
- time(9100);sa=await sync(va);sb=await sync(vb);assert.equal(sa.battle.task,task);assert.deepEqual(sa.battle,sb.battle);
- assert.equal(new Set(sa.battle.choices.map(c=>c.text)).size,4);assert.equal(sa.targets.length,8);if(task==='listen')assert.ok(sa.battle.audioWord);
- internal=await getState(va.mode);assert.equal(internal.battle.choices.filter(c=>c.correct).length,1);assert.equal(internal.targets.filter(t=>t.correct).length,2);
+time(180000);await fixture(va.mode,s=>s.players.forEach(p=>p.seen=now));sa=await sync(va);assert.equal(sa.battle.phase,'vote');
+sa=await sync(va,{action:{seq:++seqA,kind:'vote',roundId:sa.battle.id,task:'listen'}});assert.equal(sa.last_result.ok,true);
+time(12000);sa=await sync(va);assert.equal(sa.battle.task,'listen');assert.equal(sa.battle.number,3);assert.equal(sa.battle.remaining_ms,180000);assert.ok(sa.battle.audioWord);
+// Test every mode and scatter geometry using repeated questions within a stage.
+for(const task of ['match','listen','synonym','antonym','sentence','spelling','reverse']){
+ await fixture(va.mode,s=>{s.battle.task=task;s.battle.deadline=now-1;s.players.forEach(p=>p.seen=now)});
+ sa=await sync(va);sb=await sync(vb);assert.equal(sa.battle.task,task);assert.deepEqual(sa.battle,sb.battle);assert.deepEqual(sa.targets,sb.targets);
+ assert.equal(new Set(sa.targets.map(c=>c.answer)).size,4);assert.equal(sa.targets.length,4);assert.equal(new Set(sa.targets.map(t=>(t.x>0?'E':'W')+(t.z<-10?'N':'S'))).size,4);
+ if(task==='listen')assert.ok(sa.battle.audioWord);
+ internal=await getState(va.mode);assert.equal(internal.battle.choices.filter(c=>c.correct).length,1);assert.equal(internal.targets.filter(t=>t.correct).length,1);
 }
-console.log('PASS V12: same round/choices on two clients, one winner, wrong-choice privacy and duplicate protection, combat pause, vote changes/majority, stale vote rejection, timeout, all seven modes.');
+now=sa.end;assert.equal((await sync(va)).status,'finished');
+console.log('PASS V13: shared physical target positions, one winner, no HUD choices, close-range requirement, same mode on every question, timeout leaves stage active, exact three-minute stage, voting majority and next stage, all seven modes, final scoreboard.');

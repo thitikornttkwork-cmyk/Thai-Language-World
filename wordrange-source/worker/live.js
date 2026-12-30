@@ -1,5 +1,5 @@
 // Shared, anonymous arcade rooms. The room revision is the authority for every claim.
-const LIVE_MAX=8,LIVE_MS=180000,LIVE_COUNTDOWN=5000,LIVE_HOLD=12000,LIVE_STALE=15000,LIVE_SCHEMA=4;
+const LIVE_MAX=8,LIVE_MS=180000,LIVE_COUNTDOWN=5000,LIVE_HOLD=12000,LIVE_STALE=15000,LIVE_SCHEMA=5;
 const liveClamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const liveAngle=n=>Math.atan2(Math.sin(n),Math.cos(n));
 const liveMode=s=>['race','fight','battle','battle-team','battle-bots','battle-team-bots'].includes(s);
@@ -41,16 +41,22 @@ function spawnWord(s,slot,now){const r=seeded(s.id+'-target-'+(++s.targetSerial)
  if(!arenaOpen(x,z,.75)) [x,z]=ARENA.spawns[slot%ARENA.spawns.length];
  return {id:s.id.slice(0,8)+'-'+s.targetSerial,slot,x,z,task,word:word.word,thai:th,question,answer,hint,audioWord,solution,correct:match,level:word.level,ready:now+650};
 }
-// V12: synchronized question, four choices (mirrored in both lanes), round vote.
-const BATTLE_QUESTION_MS=26000,BATTLE_VOTE_MS=9000;
+// V13: a full three-minute stage of one question type, physical map targets, then voting.
+const BATTLE_STAGE_MS=180000,BATTLE_STAGES=3,BATTLE_QUESTION_MS=38000,BATTLE_VOTE_MS=12000,BATTLE_WORD_RANGE=9;
 const battleMode=mode=>mode.startsWith('battle');
 const battlePool=(s,task)=>{let pool=packWords(WORDS,s.pack);if(task==='synonym')pool=pool.filter(w=>synonymPairs[w.word]);if(task==='antonym')pool=pool.filter(w=>antonymPairs[w.word]);if(task==='spelling')pool=pool.filter(w=>w.word.length>=4);return pool};
 function shuffleRound(items,r){let a=[...items];for(let i=a.length-1;i>0;i--){let j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const battleModes=s=>BATTLE_TASKS.filter(t=>battlePool(s,t).length);
 function battleVoteCounts(s,now){let counts=Object.fromEntries(battleModes(s).map(t=>[t,0]));for(const p of liveHumans(s,now)){let v=s.battle?.votes?.[p.id];if(Object.hasOwn(counts,v))counts[v]++}return counts}
 function startBattleRound(s,now,task=null){
- const number=(s.battle?.number||0)+1,r=seeded(s.id+'-round-'+number),modes=battleModes(s);
+ const number=(s.battle?.number||0)+1,modes=battleModes(s),r=seeded(s.id+'-stage-'+number);
  task=modes.includes(task)?task:choose(modes,r);
+ const started=s.start+(number-1)*(BATTLE_STAGE_MS+BATTLE_VOTE_MS);
+ s.battle={number,task,stageStarted:started,stageDeadline:Math.min(s.end,started+BATTLE_STAGE_MS),questionNumber:0,solved:0,phase:'question',votes:{}};
+ startBattleQuestion(s,now);
+}
+function startBattleQuestion(s,now){
+ const old=s.battle,{number,task,stageStarted,stageDeadline,solved}=old,questionNumber=old.questionNumber+1,r=seeded(s.id+'-stage-'+number+'-q-'+questionNumber);
  let pool=battlePool(s,task),fresh=pool.filter(w=>!(s.recentWords||[]).includes(w.word));
  let w=choose(fresh.length?fresh:pool,r),all=packWords(WORDS,s.pack);
  let question=w.word,answer=w.thai,hint='',audioWord=null,wrong=[];
@@ -67,26 +73,43 @@ function startBattleRound(s,now,task=null){
  else{wrong=shuffleRound(all.filter(x=>x.word!==w.word&&x.thai!==w.thai).map(x=>x.word),r)}
  const choices=shuffleRound([answer,...[...new Set(wrong.filter(x=>x&&x.toLowerCase()!==answer.toLowerCase()))].slice(0,3)],r).map((text,i)=>({letter:'ABCD'[i],text,correct:text===answer}));
  if(choices.length!==4)throw Error('Insufficient battle choices');
- const id=s.id.slice(0,8)+'-r'+number;
- s.battle={id,number,phase:'question',task,question,hint,audioWord,word:w.word,answer,level:w.level,choices,started:now,deadline:Math.min(s.end,now+BATTLE_QUESTION_MS),votes:{},result:null};
- s.recentWords=[...(s.recentWords||[]),w.word].slice(-6);
- const slots=[-21,-15,-8,-2];s.targets=[];
- for(let side=0;side<2;side++)for(let i=0;i<4;i++){const c=choices[i],slot=side*4+i;s.targets.push({id:id+'-'+slot,slot,x:side?11.2:-11.2,z:slots[side?3-i:i],task,roundId:id,letter:c.letter,question,answer:c.text,word:w.word,thai:c.text,hint,audioWord,solution:answer,level:w.level,correct:c.correct,ready:now+450})}
+ const id=s.id.slice(0,8)+'-r'+number+'-q'+questionNumber;
+ s.battle={id,number,questionNumber,solved,stageStarted,stageDeadline,phase:'question',task,question,hint,audioWord,word:w.word,answer,level:w.level,choices,started:now,deadline:Math.min(stageDeadline,now+BATTLE_QUESTION_MS),votes:{},result:null};
+ s.recentWords=[...(s.recentWords||[]),w.word].slice(-8);
+ // One real board per choice. Randomized within four different regions so players must move.
+ const quadrants=shuffleRound([[-11.4,-1.8,-22,-11],[1.8,11.4,-22,-11],[-11.4,-1.8,-7,3],[1.8,11.4,-7,3]],r);
+ const previous=s.targets||[];s.targets=[];
+ for(let i=0;i<4;i++){
+  const c=choices[i],[minX,maxX,minZ,maxZ]=quadrants[i];let point;
+  for(let attempt=0;attempt<160;attempt++){
+   const x=Math.round((minX+r()*(maxX-minX))*10)/10,z=Math.round((minZ+r()*(maxZ-minZ))*10)/10;
+   if(!arenaOpen(x,z,1.15)||s.targets.some(t=>Math.hypot(t.x-x,t.z-z)<5)||previous.some(t=>Math.hypot(t.x-x,t.z-z)<2))continue;
+   point=[x,z];break;
+  }
+  if(!point){const fallback=[[-10,-9],[10,-10],[-10,2],[10,2],[-10,-21],[10,-21]];point=fallback.find(([x,z])=>x>=minX&&x<=maxX&&z>=minZ&&z<=maxZ&&arenaOpen(x,z,1.15)&&s.targets.every(t=>Math.hypot(t.x-x,t.z-z)>=5))||fallback.find(([x,z])=>arenaOpen(x,z,1.15)&&s.targets.every(t=>Math.hypot(t.x-x,t.z-z)>=5))}
+  const [x,z]=point;s.targets.push({id:id+'-'+i,slot:i,x,z,task,roundId:id,letter:c.letter,question,answer:c.text,word:w.word,thai:c.text,hint,audioWord,solution:answer,level:w.level,correct:c.correct,ready:now+450});
+ }
  s.botAt=now;for(const p of s.players){p.wrongRound=null;p.wrongChoices=[];if(p.bot)p.think=Math.max(p.think||0,now+8500+r()*3000)}
 }
-function finishBattleRound(s,now,p=null){
+function finishBattleRound(s,now){
  const b=s.battle;if(!b||b.phase!=='question')return;
- b.phase='vote';b.deadline=Math.min(s.end,now+BATTLE_VOTE_MS);b.result={winner:p?.name||null,winnerId:p?.id||null,word:b.word,answer:b.answer,letter:b.choices.find(c=>c.correct).letter,thai:WORDS.find(w=>w.word===b.word)?.thai||'',reason:p?'answered':'timeout'};
- b.votes={};s.targets=[];s.zones=[];for(const q of s.players){q.guard=false;q.parryUntil=0;q.blinded=0}
+ b.phase='vote';b.deadline=Math.min(s.end,b.stageDeadline+BATTLE_VOTE_MS);b.result={solved:b.solved,questions:b.questionNumber,task:b.task};b.votes={};s.targets=[];s.zones=[];
+ for(const q of s.players){q.guard=false;q.parryUntil=0;q.blinded=0}
 }
-function tickBattle(s,now){if(!s.battle){startBattleRound(s,now);return}const b=s.battle;if(now<b.deadline)return;if(b.phase==='question'){finishBattleRound(s,now);return}
- const counts=battleVoteCounts(s,now),modes=battleModes(s),max=Math.max(0,...Object.values(counts));let winners=max?modes.filter(t=>counts[t]===max):modes.filter(t=>t!==b.task);if(!winners.length)winners=modes;startBattleRound(s,now,choose(winners,seeded(s.id+'-vote-'+b.number)))}
-function publicBattle(s,now,p){const b=s.battle;if(!b)return null;const {id,number,phase,task,question,hint,audioWord,level,deadline}=b;return {id,number,phase,task,question,hint,audioWord,level,remaining_ms:Math.max(0,deadline-now),duration_ms:phase==='vote'?BATTLE_VOTE_MS:BATTLE_QUESTION_MS,choices:b.choices.map(({letter,text})=>({letter,text})),modes:battleModes(s),votes:phase==='vote'?battleVoteCounts(s,now):{},myVote:phase==='vote'?b.votes[p?.id]||null:null,result:phase==='vote'?b.result:null}}
+function tickBattle(s,now){
+ if(!s.battle){startBattleRound(s,now);return}
+ const b=s.battle;
+ if(b.phase==='question'){if(now>=b.stageDeadline){if(b.number<BATTLE_STAGES)finishBattleRound(s,now);return}if(now>=b.deadline)startBattleQuestion(s,now);return}
+ if(now<b.deadline)return;
+ const counts=battleVoteCounts(s,now),modes=battleModes(s),max=Math.max(0,...Object.values(counts));let winners=max?modes.filter(t=>counts[t]===max):modes.filter(t=>t!==b.task);if(!winners.length)winners=modes;
+ startBattleRound(s,now,choose(winners,seeded(s.id+'-vote-'+b.number)));
+}
+function publicBattle(s,now,p){const b=s.battle;if(!b)return null;const {id,number,questionNumber,solved,phase,task,question,hint,audioWord,level,deadline,stageDeadline}=b;return {id,number,questionNumber,solved,stages:BATTLE_STAGES,phase,task,question,hint,audioWord,level,remaining_ms:Math.max(0,(phase==='vote'?deadline:stageDeadline)-now),question_remaining_ms:phase==='question'?Math.max(0,deadline-now):0,duration_ms:phase==='vote'?BATTLE_VOTE_MS:BATTLE_STAGE_MS,modes:battleModes(s),votes:phase==='vote'?battleVoteCounts(s,now):{},myVote:phase==='vote'?b.votes[p?.id]||null:null,result:phase==='vote'?b.result:null}}
 function liveEvent(s,kind,p,q,now,extra={}){s.events.push({n:++s.event,kind,from:p.id,to:q?.id||null,fromName:p.name,toName:q?.name||null,at:now,...extra});if(s.events.length>32)s.events.shift()}
 function claim(s,p,t,now){if(!t||t.ready>now)return 'claimed';const battle=battleMode(s.mode);
  if(battle){if(s.battle?.phase!=='question'||t.roundId!==s.battle.id)return 'claimed';if(p.wrongRound!==s.battle.id){p.wrongRound=s.battle.id;p.wrongChoices=[]}if(!t.correct&&p.wrongChoices.includes(t.letter))return 'retry';if(!t.correct)p.wrongChoices.push(t.letter)}
  let good=t.correct;let delta=good?100:-25;p.score=Math.max(0,p.score+delta);if(good){p.correct++;p.words++;p.round=p.words;p.streak++}else p.streak=0;
- liveEvent(s,good?'word':'wrong',p,null,now,{target:t.id,word:good||!battle?t.word:undefined,delta});if(battle){if(good)finishBattleRound(s,now,p)}else{s.targets=s.targets.filter(a=>a.id!==t.id);s.targets.push(spawnWord(s,t.slot,now))}return good?'word':'wrong'}
+ liveEvent(s,good?'word':'wrong',p,null,now,{target:t.id,word:good||!battle?t.word:undefined,delta});if(battle){if(good){s.battle.solved++;if(now<s.battle.stageDeadline)startBattleQuestion(s,now)}}else{s.targets=s.targets.filter(a=>a.id!==t.id);s.targets.push(spawnWord(s,t.slot,now))}return good?'word':'wrong'}
 function hostile(s,p,q,now){return q&&q.id!==p.id&&liveAwake(q,now)&&!q.respawn&&q.shield<=now&&s.mode!=='race'&&(!teamMode(s.mode)||q.team!==p.team)}
 function harm(s,p,q,now,damage,kind){q.hp=Math.max(0,q.hp-damage);if(kind!=='burst')p.correct++;liveEvent(s,kind,p,q,now,{gear:p.weapon,damage});if(q.hp===0){q.deaths++;q.respawn=now+2800;p.tags++;p.score+=s.mode==='fight'?1:50;liveEvent(s,'eliminate',p,q,now,{gear:p.weapon});return 'eliminate'}return kind}
 function chargeGuard(p,now){const dt=liveClamp((now-(p.guardAt??now))/1000,0,5);p.guardAt=now;p.guardEnergy=liveClamp((p.guardEnergy??100)+(now-(p.guardHitAt||0)>=550?dt*34:0),0,100)}
@@ -131,7 +154,7 @@ function botTick(s,now){if(!botMode(s.mode)||now-s.botAt<160||battleMode(s.mode)
 function liveTick(s,now){
  let status=liveStatus(s,now);if(status==='waiting'||status==='countdown'){
   s.players=s.players.filter(p=>liveAwake(p,now));let h=liveHumans(s,now).length;if(h===0)s.players=s.players.filter(p=>!p.bot);else addBots(s,now);
-  if(h>=(botMode(s.mode)?1:2)&&!s.start){s.start=now+LIVE_COUNTDOWN;s.end=s.start+LIVE_MS;s.players.forEach(p=>{p.shield=s.start+2500})}
+  if(h>=(botMode(s.mode)?1:2)&&!s.start){s.start=now+LIVE_COUNTDOWN;s.end=s.start+(battleMode(s.mode)?BATTLE_STAGES*BATTLE_STAGE_MS+(BATTLE_STAGES-1)*BATTLE_VOTE_MS:LIVE_MS);s.players.forEach(p=>{p.shield=s.start+2500})}
   if(h<(botMode(s.mode)?1:2)&&s.start&&now<s.start){s.start=0;s.end=0}
  }
  if(liveStatus(s,now)==='running'){
@@ -173,7 +196,7 @@ function liveAction(s,p,a,now){
   if((a.kind==='word'||a.kind==='word-slash')&&wordMode(s.mode)){
    if((a.kind==='word-slash')!==(p.weapon===3))return;
    let t=s.targets.find(x=>x.id===a.target);if(!t||t.ready>now){result.kind='claimed';return}
-   if(Math.hypot(t.x-p.x,t.z-p.z)>(p.weapon===3?2.8:20)||!arenaSegmentOpen(p.x,p.z,t.x,t.z))return;
+   if(Math.hypot(t.x-p.x,t.z-p.z)>(p.weapon===3?2.8:battleMode(s.mode)?BATTLE_WORD_RANGE:20)||!arenaSegmentOpen(p.x,p.z,t.x,t.z))return;
    if(p.weapon!==3&&smokeBetween(s,p.x,p.z,t.x,t.z,now)){result.kind='smoke';return}
    let k=claim(s,p,t,now),reveal=!battleMode(s.mode)||k==='word';result={seq:a.seq,ok:k==='word',kind:k,word:reveal?t.word:undefined,score:p.score,thai:reveal?WORDS.find(w=>w.word===t.word)?.thai:undefined,solution:reveal?t.solution:undefined,choice:t.letter,answer:t.answer,task:t.task};return
   }

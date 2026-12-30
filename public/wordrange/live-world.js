@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {ARENA,arenaOpen,arenaSegmentOpen} from './arena-layout.js';
-import {mergeRigid} from './models-v7.js?v=12';
-import {createAegis} from './operator-v8.js?v=12';
+import {mergeRigid} from './models-v7.js?v=13';
+import {createAegis} from './operator-v8.js?v=13';
 export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact}){
  const rangeStatics=scene.children.filter(o=>o!==camera&&o!==terrain&&o!==sky&&o!==mountains&&o!==targetRoot&&!o.isLight), saved=new Map();
  const arena=new T.Group(),remoteRoot=new T.Group();scene.add(arena,remoteRoot);arena.visible=false;
@@ -66,7 +66,7 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
  function wordTexture(t){let c=document.createElement('canvas');c.width=768;c.height=438;let g=c.getContext('2d'),[title,color]=boardStyles[t.task||'match']||boardStyles.match;let grad=g.createLinearGradient(0,0,0,438);grad.addColorStop(0,'#18333f');grad.addColorStop(1,'#0a1d25');g.fillStyle=grad;g.fillRect(0,0,768,438);g.strokeStyle=color;g.lineWidth=8;g.strokeRect(9,9,750,420);g.fillStyle=color;g.fillRect(12,12,744,62);g.fillStyle='#10252e';g.font='900 30px system-ui';g.textAlign='center';g.fillText(title+'  ·  '+t.level,384,53);
    function fit(str,y,max=690,size=74){g.font='800 '+size+'px system-ui, sans-serif';while(g.measureText(str).width>max&&size>26){size-=2;g.font='800 '+size+'px system-ui, sans-serif'}g.fillText(str,384,y)}
    function wrap(str,y){let words=str.split(' '),out=[],line='';g.font='800 40px system-ui';for(let w of words){if(g.measureText(line+' '+w).width>660&&line){out.push(line);line=w}else line+=(line?' ':'')+w}if(line)out.push(line);out.slice(0,3).forEach((l,i)=>fit(l,y+i*43,690,40))}
-   if(t.letter){g.fillStyle='#fff9e9';fit(t.letter,169,690,100);g.fillStyle='#f7f8f2';fit(t.answer,293,690,88);g.fillStyle=color;g.font='bold 25px system-ui';g.fillText('SHARED ANSWER · ยิงตัวเลือกที่ถูก',384,386);let tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;return tx}
+   if(t.letter){g.fillStyle='#fff9e9';fit(t.answer,247,690,92);g.fillStyle=color;g.font='bold 25px system-ui';g.fillText('WORD TARGET · เป้าคำศัพท์',384,386);let tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;return tx}
    g.fillStyle='#fff9e9';if(t.task==='sentence')wrap(t.question,125);else fit(t.question||t.word,168,690,t.task==='listen'?56:78);
    g.strokeStyle='#426773';g.lineWidth=3;g.beginPath();g.moveTo(46,259);g.lineTo(722,259);g.stroke();if(t.hint){g.fillStyle='#aac2ba';fit(t.hint,243,670,34)}
    g.fillStyle='#f7f8f2';fit(t.answer||t.thai,338,692,69);g.fillStyle=color;g.font='bold 23px system-ui';g.fillText(t.task==='listen'?'AUTO AUDIO  •  ฟังเสียงอัตโนมัติ':'IS THIS CORRECT?  •  ยิงเฉพาะข้อที่ถูก',384,398);

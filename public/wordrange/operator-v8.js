@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {applySurface} from './materials-v10.js?v=15';
+import {applySurface} from './materials-v10.js?v=15.1';
 import {sculpt,bevel,createVanguard,mergeRigid} from './models-v7.js?v=15';
 // Original "Aegis" operators. Continuous tailored sleeves and trousers deform along
 // explicit shoulder/elbow/hand and hip/knee/foot points in both renderers.

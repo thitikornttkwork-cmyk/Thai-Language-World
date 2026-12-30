@@ -19,7 +19,7 @@ export function applySurface(m,kind='metal',original=m.color.getHex()){
    }else if(kind==='cloth'){let weave=(x%4===0?-.16:.05)+(y%3===0?-.10:.045);v=1+large*.23+weave+n*.17;height=128+weave*210+mid*27;rough=223+n*18}
    else if(kind==='metal'){let brush=(hash(1,y)-.5)*.24,scuff=Math.pow(Math.max(0,noise(x,y,21)-.5)*2,3)*.65;v=1+large*.42+mid*.22+brush+n*.13+scuff;height=128+brush*85+n*10+scuff*52;rough=86+mid*45+scuff*80+n*23}
    else if(kind==='wood'){let grain=Math.sin(x*.23+noise(x,y,48)*5)*.09+Math.sin(x*.83+noise(x,y,15)*3)*.045;v=1+grain+large*.4+mid*.18+n*.07;height=128+grain*240+mid*19;rough=185+grain*65}
-   else {let pin=n>.48?.54:1;v=(1+large*.34+mid*.27+fine*.28+n*.25)*pin;height=130+mid*46+fine*57+n*31;rough=220+mid*25+fine*18}
+   else {let pin=n>.49?.76:1;v=(1+large*.30+mid*.20+fine*.12+n*.095)*pin;height=130+mid*46+fine*57+n*31;rough=220+mid*25+fine*18}
    let k=(y*size+x)*4;a.data.set([clamp(rgb[0]*v*relative[0]),clamp(rgb[1]*v*relative[1]),clamp(rgb[2]*v*relative[2]),255],k);height=clamp(height);rough=clamp(rough);b.data.set([height,height,height,255],k);d.data.set([rough,rough,rough,255],k)
   }
   g.putImageData(a,0,0);hg.putImageData(b,0,0);rg.putImageData(d,0,0);

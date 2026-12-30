@@ -1,11 +1,11 @@
 import * as T from './vendor/three.module.min.js';
-import {applySurface,glowTexture,dustTexture} from './materials-v10.js?v=15';
+import {applySurface,glowTexture,dustTexture} from './materials-v10.js?v=15.1';
 import {WORDS} from './words.js';
 import {PACKS,packWords} from './packs.js';
-import {makeLiveWorld} from './live-world.js?v=15';
+import {makeLiveWorld} from './live-world.js?v=15.1';
 import {ARENA,arenaSegmentOpen} from './arena-layout.js';
-import {SoftwareRenderer} from './software.js?v=15';
-import {createAegis} from './operator-v8.js?v=15';
+import {SoftwareRenderer} from './software.js?v=15.1';
+import {createAegis} from './operator-v8.js?v=15.1';
 import {createVanguard,sleeveBetween,bevel,mergeRigid,setModelDetail} from './models-v7.js?v=15';
 import {tiledFloor,contactTexture} from './field-v15.js?v=15';
 import {createGraphics,addBeams} from './render-v15.js?v=15';
@@ -50,9 +50,9 @@ const plankWood=pbr(mat(0x625242,.86),'wood'),plankLight=pbr(mat(0x837362,.86),'
 if(!renderer.software){try{const cubeImages=[];for(let side=0;side<6;side++){let c=document.createElement('canvas');c.width=c.height=128;let g=c.getContext('2d'),v=g.createLinearGradient(0,0,0,128);v.addColorStop(0,side===2?'#eef4ff':'#879fb6');v.addColorStop(.48,'#c5c6bd');v.addColorStop(1,'#333b3a');g.fillStyle=v;g.fillRect(0,0,128,128);if(side===0||side===4){let r=g.createRadialGradient(34,22,2,34,22,54);r.addColorStop(0,'#fff8de');r.addColorStop(.38,'#f8dec1');r.addColorStop(1,'rgba(255,242,217,0)');g.fillStyle=r;g.fillRect(0,0,128,128)}cubeImages.push(c)}let cub=new T.CubeTexture(cubeImages);cub.colorSpace=T.SRGBColorSpace;cub.needsUpdate=true;scene.environment=cub;scene.environmentIntensity=1.1}catch{}}
 const sky=new T.Mesh(new T.SphereGeometry(160,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color(0x7fbdcc)},horizon:{value:new T.Color(0xf3d7ad)}},vertexShader:'varying vec3 vP; void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 vP;uniform vec3 top;uniform vec3 horizon;void main(){float h=normalize(vP).y;vec3 c=mix(horizon,top,smoothstep(-.03,.76,h));gl_FragColor=vec4(c,1.);}' }));scene.add(sky);
 const groundTex=texture(512,512,(g,w,h)=>{g.fillStyle='#9b967b';g.fillRect(0,0,w,h);for(let i=0;i<6000;i++){let x=rng()*w,y=rng()*h;g.fillStyle=['#7f8065','#9d9d7a','#bdb28c','#b2a380','#676d54'][Math.floor(rng()*5)];g.globalAlpha=random(.17,.50);g.fillRect(x,y,random(1,4),random(1,3))}g.globalAlpha=1});groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(33,33);
-const terrain=new T.Mesh(new T.PlaneGeometry(200,180),new T.MeshStandardMaterial({map:groundTex,roughness:1,color:0xb4b198}));terrain.rotation.x=-Math.PI/2;terrain.position.set(0,-.04,-27);terrain.receiveShadow=true;scene.add(terrain);
+const terrain=new T.Mesh(new T.PlaneGeometry(200,180),new T.MeshStandardMaterial({map:groundTex,roughness:1,color:0xb4b198}));terrain.rotation.x=-Math.PI/2;terrain.position.set(0,-.04,-27);terrain.receiveShadow=true;terrain.userData.baseTerrain=true;scene.add(terrain);
 const grassMat=mat(0x587467,1),dryPatch=pbr(mat(0x97958d,.89),'concrete'), gravelMat=pbr(mat(0x717b7e,.95),'concrete');
-box(scene,0,.018,-11,19,.04,28,dryPatch,false);box(scene,0,.028,3.25,11,.06,6.3,gravelMat,false);tiledFloor(scene,dryPatch,0,-11,19,28,.040,10,14);
+const slab=box(scene,0,.018,-11,19,.04,28,dryPatch,false);slab.visible=!renderer.software;box(scene,0,.028,3.25,11,.06,6.3,gravelMat,false);tiledFloor(scene,dryPatch,0,-11,19,28,.040,10,14);
 const laneMat=mat(0xffd37d,1),laneDark=mat(0x455d67,1);
 for(let x=-8;x<=8;x+=4){box(scene,x,.07,-11,.065,.025,24,laneMat,false)}
 for(let z=-3;z>=-23;z-=5){box(scene,0,.065,z,18,.018,.07,laneDark,false)}
@@ -100,6 +100,11 @@ for(let i=0;i<45;i++){let x=random(-32,32),z=random(-45,12);if(Math.abs(x)<12&&z
   }
  }
  for(let z=-6;z>=-26;z-=10){
+  for(const side of [-1,1]){
+   box(rangeDressing,side*10.25,2.53,z,.27,5.06,.31,steel);
+   box(rangeDressing,side*10.25,4.87,z,.43,.24,.44,steelLight);
+   pipe(rangeDressing,[side*10.25,4.22,z],[side*9.18,5.10,z],.078,steel);
+  }
   box(rangeDressing,0,5.15,z,20.9,.31,.42,steel);box(rangeDressing,0,5.32,z,20.9,.065,.48,steelLight,false);
   for(let x=-9;x<=9;x+=3)box(rangeDressing,x,5.12,z+.225,.36,.14,.018,gold,false);
  }

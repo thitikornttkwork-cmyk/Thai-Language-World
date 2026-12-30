@@ -1,14 +1,14 @@
 import * as T from './vendor/three.module.min.js';
 import {ARENA,arenaOpen,arenaSegmentOpen} from './arena-layout.js';
 import {mergeRigid} from './models-v7.js?v=15';
-import {createAegis} from './operator-v8.js?v=15';
+import {createAegis} from './operator-v8.js?v=15.1';
 import {tiledFloor} from './field-v15.js?v=15';
 import {volume,addBeams} from './render-v15.js?v=15';
 export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact}){
  const rangeStatics=scene.children.filter(o=>o!==camera&&o!==terrain&&o!==sky&&o!==mountains&&o!==targetRoot&&!o.isLight), saved=new Map();
  const arena=new T.Group(),remoteRoot=new T.Group();scene.add(arena,remoteRoot);arena.visible=false;
  const paint=mat(0xdaba76,.78),dark=mat(0x122631,.65,.45),panel=pbr(mat(0x797d6e,.87),'concrete'),stripe=mat(0xb69a69,.48,.4),blue=pbr(mat(0x58676a,.83),'concrete'),sand=pbr(mat(0x97846c,.86),'concrete');
- box(arena,0,.02,-9.5,27,.05,30,dryPatch,false);tiledFloor(arena,dryPatch,0,-9.5,27,30,.048,14,15);
+ box(arena,0,.02,-9.5,27,.05,30,dryPatch,false).visible=!software;tiledFloor(arena,dryPatch,0,-9.5,27,30,.048,14,15);
  const jointPaint=mat(0x626964,.95);for(let x=-12;x<=12;x+=4)box(arena,x,.052,-9.5,.026,.012,29.5,jointPaint,false);for(let z=-23;z<=5;z+=4)box(arena,0,.053,z,26.5,.012,.025,jointPaint,false);
  // A single original alpine training arena, enclosed by low industrial perimeter walls.
  for(let side of [-1,1]){

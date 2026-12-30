@@ -11,7 +11,7 @@ export class SoftwareRenderer {
   const now=performance.now();if(now-this.lastDraw<1000/this.maxFps)return;this.lastDraw=now;
   scene.updateMatrixWorld(true);cam.updateMatrixWorld(true);let ctx=this.ctx,W=this.width,H=this.height,f=H/2/Math.tan(cam.fov*Math.PI/360),cx=W/2,cy=H/2,near=.10;
   ctx.setTransform(this.pr,0,0,this.pr,0,0);let bg=ctx.createLinearGradient(0,0,0,H);if(this.backgroundColors){bg.addColorStop(0,this.backgroundColors[0]);bg.addColorStop(.6,this.backgroundColors[1]);bg.addColorStop(1,this.backgroundColors[2])}else{bg.addColorStop(0,'#78a9b7');bg.addColorStop(.47,'#e2d5b0');bg.addColorStop(.53,'#a5a58d');bg.addColorStop(1,'#86866e')}ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);if(this.backgroundImage){let img=this.backgroundImage,scale=Math.max(W/img.width,H/img.height),iw=img.width*scale,ih=img.height*scale;ctx.drawImage(img,(W-iw)/2,(H-ih)/2,iw,ih)}
-  let faces=[],viewmodel=false,v=new T.Vector3(),matrix=this.tmpM,view=cam.matrixWorldInverse;
+  let faces=[],viewmodel=false,groundOrder=0,v=new T.Vector3(),matrix=this.tmpM,view=cam.matrixWorldInverse;
   const project=p=>[cx+p[0]*f/-p[2],cy-p[1]*f/-p[2]];
   function clipped(poly){
    let out=[];for(let i=0;i<poly.length;i++){let a=poly[i],b=poly[(i+1)%poly.length],ina=a[2]<-near,inb=b[2]<-near;if(ina)out.push(a);if(ina!==inb){let t=(-near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,-near])}}return out
@@ -26,11 +26,11 @@ export class SoftwareRenderer {
    let a3=poly[0],b3=poly[1],c3=poly[2],ux=b3[0]-a3[0],uy=b3[1]-a3[1],uz=b3[2]-a3[2],vx=c3[0]-a3[0],vy=c3[1]-a3[1],vz=c3[2]-a3[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,nl=Math.hypot(nx,ny,nz)||1;
    let faceLight=(nx*-.46+ny*.81+nz*.26)/nl,light=m.isMeshBasicMaterial?1:(.58+.53*Math.max(-.35,smooth==null?faceLight:faceLight*.20+smooth*.80));if(m.metalness>.25)light+=Math.pow(Math.max(0,faceLight),7)*.32;if(m.emissiveIntensity>1&&m.emissive?.getHex()>0)light=1.13;
    let fog=Math.min(.72,Math.max(0,(-z-19)/110)),mix=(x,c)=>Math.round(Math.min(255,x*light)*(1-fog)+c*fog);let fill='rgb('+mix(r,178)+','+mix(g,196)+','+mix(b2,178)+')';
-   const image=uvs&&ps.length===3&&m.map?.image&&m.userData?.surfaceKind&&z>-24&&Math.abs(area)>48?m.map.image:null;faces.push({ps,z,fill,texture,opacity,viewmodel,image,uvs,light})
+   const image=uvs&&ps.length===3&&m.map?.image&&m.userData?.surfaceKind&&z>-24&&Math.abs(area)>48?m.map.image:null;faces.push({ps,z,fill,texture,opacity,viewmodel,image,uvs,light,groundOrder})
   }
   scene.traverseVisible(o=>{
    if(!(o.isMesh||o.isLine)||o.isInstancedMesh||o.material?.isShaderMaterial||o.material?.opacity===0||!o.geometry?.attributes?.position)return;
-   viewmodel=false;for(let p=o;p;p=p.parent){if(p.userData?.viewmodel){viewmodel=true;break}}let m=o.material;if(Array.isArray(m))m=m[0];matrix.multiplyMatrices(view,o.matrixWorld);let geom=o.geometry,attr=geom.attributes.position,ind=geom.index;
+   groundOrder=o.userData.baseTerrain?-2:o.userData.fieldTiles?-1:0;viewmodel=false;for(let p=o;p;p=p.parent){if(p.userData?.viewmodel){viewmodel=true;break}}let m=o.material;if(Array.isArray(m))m=m[0];matrix.multiplyMatrices(view,o.matrixWorld);let geom=o.geometry,attr=geom.attributes.position,ind=geom.index;
    // Fast projected bounding sphere rejection.
    if(!geom.boundingSphere)geom.computeBoundingSphere();let bs=geom.boundingSphere;if(bs){v.copy(bs.center).applyMatrix4(matrix);let e=matrix.elements,s=bs.radius*Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10]));if(v.z-s>-.1)return;let d=Math.max(.1,-v.z);if(v.z+s<-.1&&(Math.abs(v.x) > d*W/(2*f)+s*1.8||Math.abs(v.y)>d*H/(2*f)+s*1.8))return}
    let p=[];for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i).applyMatrix4(matrix);p.push([v.x,v.y,v.z])}
@@ -48,7 +48,7 @@ export class SoftwareRenderer {
    if(ind){for(let i=0;i<ind.count;i+=3)draw([ind.getX(i),ind.getX(i+1),ind.getX(i+2)])}
    else for(let i=0;i<p.length;i+=3)draw([i,i+1,i+2])
   });
-  faces.sort((a,b)=>Number(!!a.viewmodel)-Number(!!b.viewmodel)||a.z-b.z);
+  faces.sort((a,b)=>Number(!!a.viewmodel)-Number(!!b.viewmodel)||(a.groundOrder||0)-(b.groundOrder||0)||a.z-b.z);
   for(let q of faces){ctx.globalAlpha=q.opacity;if(q.line){ctx.strokeStyle=q.fill;ctx.lineWidth=2.8;ctx.beginPath();ctx.moveTo(...q.line[0]);ctx.lineTo(...q.line[1]);ctx.stroke();continue}
    if(q.texture){let [a,b,c,d]=q.ps,img=q.texture;ctx.save();ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...d);ctx.lineTo(...c);ctx.closePath();ctx.clip();ctx.transform((b[0]-a[0])/img.width,(b[1]-a[1])/img.width,(c[0]-a[0])/img.height,(c[1]-a[1])/img.height,a[0],a[1]);ctx.drawImage(img,0,0);ctx.restore();continue}
    if(q.image){let [a,b,c]=q.ps,im=q.image,[m,n,o]=q.uvs.map(([u,v])=>[u*im.width,v*im.height]),u=n[0]-m[0],v=n[1]-m[1],x=o[0]-m[0],y=o[1]-m[1],det=u*y-v*x;if(Math.abs(det)>1e-5){

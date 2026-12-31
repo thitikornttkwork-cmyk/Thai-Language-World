@@ -4,8 +4,8 @@ import {mergeRigid} from './models-v7.js?v=15';
 import {createAegis} from './assets-v16.js?v=17';
 import {tiledFloor} from './field-v15.js?v=15';
 import {volume,addBeams} from './render-v15.js?v=15';
-export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact}){
- const rangeStatics=scene.children.filter(o=>o!==camera&&o!==terrain&&o!==sky&&o!==mountains&&o!==targetRoot&&!o.isLight), saved=new Map();
+export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains,landscape,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact}){
+ const rangeStatics=scene.children.filter(o=>o!==camera&&o!==terrain&&o!==sky&&o!==mountains&&o!==landscape&&o!==targetRoot&&!o.isLight), saved=new Map();
  const arena=new T.Group(),remoteRoot=new T.Group();scene.add(arena,remoteRoot);arena.visible=false;
  const paint=mat(0xdaba76,.78),dark=mat(0x122631,.65,.45),panel=pbr(mat(0x797d6e,.87),'concrete'),stripe=mat(0xb69a69,.48,.4),blue=pbr(mat(0x58676a,.83),'concrete'),sand=pbr(mat(0x97846c,.86),'concrete');
  box(arena,0,.02,-9.5,27,.05,30,dryPatch,false).visible=!software;tiledFloor(arena,dryPatch,0,-9.5,27,30,.048,14,15);
@@ -47,6 +47,9 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
  const frameMetal=pbr(mat(0x343b3c,.52,.55),'metal'),trim=pbr(mat(0xa5a398,.70),'concrete');
  for(let side of [-1,1])for(let z=-22.2;z<5;z+=4.8){box(arena,side*13.05,1.15,z,.13,1.8,2.2,trim,false);box(arena,side*12.95,1.15,z,.09,1.65,2.08,frameMetal,false);for(let j=0;j<5;j++)box(arena,side*12.88,.48+j*.28,z,.075,.06,1.91,trim,false)}
  for(const b of ARENA.blocks){for(let side of [-1,1]){box(arena,b.x,b.h*.16,b.z+side*(b.d*.5+.025),b.w*.88,.13,.055,frameMetal,false);box(arena,b.x,b.h*.85,b.z+side*(b.d*.5+.025),b.w*.88,.08,.055,trim,false)}}
+ // Surface-only wayfinding panels: no added collision or gameplay obstruction.
+ for(let side of [-1,1])for(let j=0;j<5;j++){let z=-21+j*5.1;box(arena,side*13.08,.38,z,.04,.67,2.2,frameMetal,false);box(arena,side*13.045,.68,z,.045,.06,2.2,paint,false);box(arena,side*13.04,.13,z,.04,.07,2.2,paint,false);for(let k=0;k<5;k++)box(arena,side*13.01,.4,z-.8+k*.4,.025,.045,.24,steelLight,false)}
+ for(let x=-10;x<=10;x+=5){box(arena,x,3.37,-24.46,.68,.10,.15,gold,false);box(arena,x,3.37,5.46,.68,.10,.15,gold,false)}
  if(!software)mergeRigid(arena,o=>o.geometry.type==='BoxGeometry');
  const empty=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),avatarGeo=new T.CapsuleGeometry(.38,1.13,3,8),remotes=new Map();
  const sharedSphere=new T.SphereGeometry(1,software?10:18,software?7:12);

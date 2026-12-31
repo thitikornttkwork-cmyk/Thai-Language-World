@@ -2,7 +2,8 @@ import * as T from './vendor/three.module.min.js';
 import {applySurface,glowTexture,dustTexture} from './materials-v10.js?v=15.1';
 import {WORDS} from './words.js';
 import {PACKS,packWords} from './packs.js';
-import {makeLiveWorld} from './live-world.js?v=17';
+import {makeLiveWorld} from './live-world.js?v=18';
+import {createLandscape,createMountainRange} from './landscape-v18.js';
 import {ARENA,arenaSegmentOpen} from './arena-layout.js';
 import {SoftwareRenderer} from './software.js?v=16';
 import {createAegis,createViewRig,prepareAssets,hdrEnvironment} from './assets-v16.js?v=17';
@@ -29,10 +30,10 @@ let scopeActive=false,scopeEase=0,baseFov=64,guarding=false,slashUntil=-1,swordR
 try{renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});if(!renderer.getContext())throw Error('no WebGL')}catch(e){try{renderer=new SoftwareRenderer(canvas);document.documentElement.dataset.renderer='software'}catch(error){$('fatal').classList.remove('hidden');throw error}}
 const mobileGPU=matchMedia('(pointer:coarse)').matches;setModelDetail(!renderer.software);
 renderer.setClearColor(0xcee7d2);renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.5:1.75));renderer.shadowMap.enabled=!renderer.software;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;
-const scene=new T.Scene();scene.background=new T.Color(0xb6cfc4);scene.fog=new T.FogExp2(0xb6c6cb,.0105);
+const scene=new T.Scene();scene.background=new T.Color(0xb8ccd2);scene.fog=new T.FogExp2(0xb8ccd2,.0095);
 const camera=new T.PerspectiveCamera(61,1,.06,210);camera.position.set(0,2.25,5.6);scene.add(camera);
-const hemi=new T.HemisphereLight(0xc8def9,0x726b58,1.05);scene.add(hemi);
-const sun=new T.DirectionalLight(0xffdfb6,3.1);sun.position.set(-18,28,9);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?1024:2048,matchMedia('(pointer:coarse)').matches?1024:2048);sun.shadow.camera.left=-19;sun.shadow.camera.right=19;sun.shadow.camera.top=22;sun.shadow.camera.bottom=-22;sun.shadow.camera.near=.1;sun.shadow.camera.far=68;sun.shadow.bias=-.0004;sun.shadow.normalBias=.018;sun.shadow.radius=3;sun.target.position.set(0,1,-10);scene.add(sun,sun.target);
+const hemi=new T.HemisphereLight(0xc6ddf6,0x81725b,1.17);scene.add(hemi);
+const sun=new T.DirectionalLight(0xffe0b5,3.2);sun.position.set(-18,28,9);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?1024:2048,matchMedia('(pointer:coarse)').matches?1024:2048);sun.shadow.camera.left=-19;sun.shadow.camera.right=19;sun.shadow.camera.top=22;sun.shadow.camera.bottom=-22;sun.shadow.camera.near=.1;sun.shadow.camera.far=68;sun.shadow.bias=-.0004;sun.shadow.normalBias=.018;sun.shadow.radius=3;sun.target.position.set(0,1,-10);scene.add(sun,sun.target);
 const fill=new T.DirectionalLight(0xa9d5ff,.65);fill.position.set(15,7,-10);scene.add(fill);
 const mat=(color,roughness=.86,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
 const wood=mat(0x555f63,.86),woodLight=mat(0x8b928e,.88),woodDark=mat(0x39484e,.88),steel=mat(0x253b44,.32,.68),steelLight=mat(0x7e99a3,.29,.68),black=mat(0x101e26,.52,.35),cream=mat(0xc9d0cc,.85),green=mat(0x507368),stone=mat(0x778382,.98),gold=mat(0xe3b764,.45,.48);
@@ -49,7 +50,7 @@ function pbr(m,kind){return applySurface(m,kind)}
 [steel,steelLight,black,gold].forEach(m=>pbr(m,'metal'));[wood,woodLight,woodDark,stone].forEach(m=>pbr(m,'concrete'));
 const plankWood=pbr(mat(0x625242,.86),'wood'),plankLight=pbr(mat(0x837362,.86),'wood');
 if(!renderer.software){try{scene.environment=hdrEnvironment(renderer);scene.environmentIntensity=1.05}catch(err){console.warn('HDR environment',err)}}
-const sky=new T.Mesh(new T.SphereGeometry(160,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color(0x7fbdcc)},horizon:{value:new T.Color(0xf3d7ad)}},vertexShader:'varying vec3 vP; void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 vP;uniform vec3 top;uniform vec3 horizon;void main(){float h=normalize(vP).y;vec3 c=mix(horizon,top,smoothstep(-.03,.76,h));gl_FragColor=vec4(c,1.);}' }));scene.add(sky);
+const sky=new T.Mesh(new T.SphereGeometry(160,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color(0x7fbdcc)},horizon:{value:new T.Color(0xcddfe1)}},vertexShader:'varying vec3 vP; void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 vP;uniform vec3 top;uniform vec3 horizon;void main(){float h=normalize(vP).y;vec3 c=mix(horizon,top,smoothstep(-.03,.76,h));gl_FragColor=vec4(c,1.);}' }));scene.add(sky);
 const groundTex=texture(512,512,(g,w,h)=>{g.fillStyle='#9b967b';g.fillRect(0,0,w,h);for(let i=0;i<6000;i++){let x=rng()*w,y=rng()*h;g.fillStyle=['#7f8065','#9d9d7a','#bdb28c','#b2a380','#676d54'][Math.floor(rng()*5)];g.globalAlpha=random(.17,.50);g.fillRect(x,y,random(1,4),random(1,3))}g.globalAlpha=1});groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(33,33);
 const terrain=new T.Mesh(new T.PlaneGeometry(200,180),new T.MeshStandardMaterial({map:groundTex,roughness:1,color:0xb4b198}));terrain.rotation.x=-Math.PI/2;terrain.position.set(0,-.04,-27);terrain.receiveShadow=true;terrain.userData.baseTerrain=true;scene.add(terrain);
 const grassMat=mat(0x587467,1),dryPatch=pbr(mat(0x97958d,.89),'concrete'), gravelMat=pbr(mat(0x717b7e,.95),'concrete');
@@ -117,11 +118,12 @@ function mountain(x,z,w,h,d,color,peakOffset=0){
  for(let i=0;i<count;i++){let j=(i+1)%count;verts.push(...points[i],...points[j],...ring[i],...ring[i],...points[j],...ring[j],...ring[i],...ring[j],...top)}
  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.computeVertexNormals();const m=new T.Mesh(geo,new T.MeshStandardMaterial({color,roughness:1,flatShading:true,side:T.DoubleSide}));mountains.add(m);
 }
-for(let i=0;i<13;i++)mountain(-85+i*14,random(-117,-89),random(15,29),random(16,36),random(18,31),i%3===0?0x8ba8a2:0x9fb4a2,random(-5,5));
-for(let i=0;i<10;i++)mountain(-67+i*15,random(-76,-59),random(10,22),random(12,25),random(13,22),i%3===0?0x647f77:0x82998a,random(-5,5));
-const backdrop=new Image();backdrop.onload=()=>{mountains.visible=false;sky.visible=false;let c=document.createElement('canvas');c.width=backdrop.width;c.height=backdrop.height;let g=c.getContext('2d');g.filter='none';g.drawImage(backdrop,0,0);g.filter='none';if(renderer.software)renderer.backgroundImage=c;else {let skyPhoto=new T.CanvasTexture(c);skyPhoto.colorSpace=T.SRGBColorSpace;scene.background=skyPhoto}};backdrop.src='./alpine.webp';
+for(let i=0;i<(renderer.software?13:0);i++)mountain(-85+i*14,random(-117,-89),random(15,29),random(16,36),random(18,31),i%3===0?0x8ba8a2:0x9fb4a2,random(-5,5));
+for(let i=0;i<(renderer.software?10:0);i++)mountain(-67+i*15,random(-76,-59),random(10,22),random(12,25),random(13,22),i%3===0?0x647f77:0x82998a,random(-5,5));
+if(!renderer.software)createMountainRange(mountains,mobileGPU);
 const pineTrunk=mat(0x675447),pines=[mat(0x426655),mat(0x55765e),mat(0x285949),mat(0x66846b)];
-for(let i=0;i<(renderer.software?28:60);i++){let x=random(-43,43),z=random(-56,17);if(Math.abs(x)<13&&z>-30)continue;if(Math.abs(x)<7&&z>0)continue;let h=random(2.7,7.4),r=h*.22;let p=new T.Group();scene.add(p);p.position.set(x,0,z);cyl(p,0,h*.32,0,h*.039,h*.068,h*.64,pineTrunk,6,false);for(let n=0;n<3;n++){let o=mesh(p,new T.ConeGeometry(r*(1-n*.25),h*.48,7),pines[(i+n)%4],0,h*(.45+n*.19),0);o.castShadow=false;o.rotation.y=rng()*Math.PI}}
+for(let i=0;i<(renderer.software?28:0);i++){let x=random(-43,43),z=random(-56,17);if(Math.abs(x)<13&&z>-30)continue;if(Math.abs(x)<7&&z>0)continue;let h=random(2.7,7.4),r=h*.22;let p=new T.Group();scene.add(p);p.position.set(x,0,z);cyl(p,0,h*.32,0,h*.039,h*.068,h*.64,pineTrunk,6,false);for(let n=0;n<3;n++){let o=mesh(p,new T.ConeGeometry(r*(1-n*.25),h*.48,7),pines[(i+n)%4],0,h*(.45+n*.19),0);o.castShadow=false;o.rotation.y=rng()*Math.PI}}
+const landscape=renderer.software?null:createLandscape(scene,mobileGPU);
 // Ground plants arranged outside the clear lanes.
 const blade=new T.ConeGeometry(.08,.30,3),grassMeshes=new T.InstancedMesh(blade,grassMat,350),dummy=new T.Object3D();let gi=0;for(let i=0;i<350;i++){let x=random(-22,22),z=random(-40,16);if(Math.abs(x)<10&&z>-28){x=(x<0?-1:1)*random(11,22)}dummy.position.set(x,.13,z);dummy.rotation.set(random(-.35,.35),rng()*6.28,random(-.35,.35));dummy.scale.set(random(.5,1.7),random(.7,2.5),random(.6,1.4));dummy.updateMatrix();grassMeshes.setMatrixAt(gi++,dummy.matrix)}scene.add(grassMeshes);
 // Original stylized non-functional game props: distinct rifle silhouettes and optics.
@@ -142,7 +144,7 @@ function buildWeapon(){
 function updateWeaponUI(){if(!renderer.software)scene.traverse(o=>{if(o.isLight)o.layers.enable(1)});weapon.traverse(o=>{if(!renderer.software){o.layers.set(1);if(o.isLight)o.layers.enable(0)}if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});const type=types[settings.weapon],sword=settings.weapon===3;
  $('weaponGlyph').textContent=type.glyph;$('weaponGlyph').style.color='#'+new T.Color(type.color).getHexString();$('weaponName').textContent=type.name;$('weaponType').textContent=type.type;$('ammoText').textContent=sword?'AUTO PARRY · FRONT':MAG_CAP[settings.weapon]+' / ∞';$('reload').hidden=sword;
  $('scopeCaption').textContent=type.optic;$('touchAim').textContent=sword?'⛨':'◎';$('fire').querySelector('span').textContent=sword?'SLASH':'FIRE';
- $('touchAim').setAttribute('aria-label',sword?'Hold to guard / กดค้างป้องกัน':'Toggle scope');$('scopeToggle').textContent=sword?'⛨':'◎';$('scopeToggle').setAttribute('aria-label',sword?'Automatic parry / ปัดอัตโนมัติ':'Toggle scope / เปิดกล้องเล็ง');$('app').classList.toggle('sword-equipped',sword);
+ $('touchAim').setAttribute('aria-label',sword?'Automatic parry / ปัดอัตโนมัติ':'Tap to aim / แตะเพื่อเล็ง');$('scopeToggle').textContent=sword?'⛨':'◎';$('scopeToggle').setAttribute('aria-label',sword?'Automatic parry / ปัดอัตโนมัติ':'Toggle scope / เปิดกล้องเล็ง');$('app').classList.toggle('sword-equipped',sword);
  $('weaponSelect').querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('active',i===settings.weapon);b.setAttribute('aria-pressed',String(i===settings.weapon))});
 }
 
@@ -151,9 +153,9 @@ try{await prepareAssets({software:!!renderer.software});}catch(err){console.erro
 startButton.innerHTML=startMarkup;startButton.disabled=false;buildWeapon();
 // Projected target boards on tracks. Canvas textures remain readable at distance, including Thai.
 const targetRoot=new T.Group();scene.add(targetRoot);let targets=[],current=null,roundWords=[],playing=false,paused=true,transitioning=false,round=0,score=0,streak=0,correct=0,shots=0,misses=0,review=[],generation=0,roundTime=0,lastShot=-99,clock=0,recoil=0,recoilVel=0,muzzleUntil=-1,hitUntil=0,feedbackUntil=0,flashUntil=0;
-if(!renderer.software){for(const g of scene.children.filter(o=>o.isGroup&&o!==camera))mergeRigid(g,o=>!o.material.map||o.geometry.type!=='PlaneGeometry');mergeRigid(scene,o=>o.geometry.type==='BoxGeometry')};
+if(!renderer.software){for(const g of scene.children.filter(o=>o.isGroup&&o!==camera&&o!==landscape))mergeRigid(g,o=>!o.material.map||o.geometry.type!=='PlaneGeometry');mergeRigid(scene,o=>o.geometry.type==='BoxGeometry')};
 const practiceBeamRoot=new T.Group();scene.add(practiceBeamRoot);const animatePracticeBeams=renderer.software?()=>{}:addBeams(practiceBeamRoot,[[-9.1,2.65,-8],[9.1,2.65,-20]],camera,mobileGPU);
-const liveWorld=makeLiveWorld({software:!!renderer.software,scene,camera,terrain,sky,mountains,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact});
+const liveWorld=makeLiveWorld({software:!!renderer.software,scene,camera,terrain,sky,mountains,landscape,targetRoot,box,cyl,ball,pipe,mat,pbr,sign,steel,steelLight,wood,woodDark,woodLight,black,gold,dryPatch,contact});
 const graphics=createGraphics(renderer,scene,camera,mobileGPU);
 const targetMaterial=pbr(mat(0x273f49,.38,.67),'metal'),targetStand=pbr(mat(0x52727a,.58,.48),'metal'),statusOff=mat(0x96ba76,.4,.3),statusHit=new T.MeshBasicMaterial({color:0xb9ff83}),statusWrong=new T.MeshBasicMaterial({color:0xf58b66}),plateGeo=new T.PlaneGeometry(2.65,1.46);
 function targetTexture(label,index,lv,mode){return texture(1024,576,(g,w,h)=>{

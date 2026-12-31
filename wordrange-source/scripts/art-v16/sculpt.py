@@ -230,15 +230,45 @@ def axial(name,rows,m,parent,steps=28,power=1):
 def weapon(kind):
  clear();m=material_set(False);root=empty('ViewRig');rifle=empty('Rifle',root);mag=empty('Magazine',rifle);rs=empty('RightHand',root);ls=empty('Support',root)
  if kind=='blade':
-  br=empty('BladeRig',rifle)
-  # original fantasy sports blade, tapered multi-facet geometry with center ridge
-  sections=[(-.16,.052,.022),(.02,.084,.018),(.34,.073,.014),(.78,.064,.010),(1.04,.036,.007),(1.24,.001,.001)]
-  loft('Blade forged cross section',[((.025,y,-.25),rx,rz) for y,rx,rz in sections],m['blade'],br,steps=12,detail=1,power=.60)
-  patch('Swept guard',[(-.14,-.17,-.25),(-.18,-.11,-.25),(-.14,-.06,-.25),(-.06,-.10,-.25),(0,-.06,-.25),(.09,-.10,-.25),(.17,-.04,-.25),(.19,-.11,-.25),(.13,-.17,-.25)],.065,m['black'],br,.010)
-  loft('Wrapped hilt',[((.025,-.47,-.25),.032,.03),((.025,-.43,-.25),.043,.039),((.025,-.22,-.25),.042,.037),((.025,-.17,-.25),.034,.033)],m['polymer'] if 'polymer' in m else m['rubber'],br,24,3,.082)
-  hand('Sword glove',(.047,-.30,-.22),1,m,br);loft('Sword sleeve',[((.07,-.39,-.19),.051,.054),((.14,-.48,.09),.093,.087),((.26,-.67,.48),.114,.102)],m['cloth'],br,steps=30,detail=5,fold=.10)
-  hand('Support glove',(-.31,-.19,-.42),-1,m,ls,'','support');loft('Support sleeve',[((-.31,-.25,-.40),.052,.051),((-.37,-.44,-.05),.087,.075),((-.47,-.64,.35),.105,.093)],m['cloth'],ls,steps=30,detail=5,fold=.09)
-  empty('Muzzle',br,(.025,1.21,-.25))
+  # The grip is the origin; prop, glove and two forearms have separate animated nodes.
+  br=empty('BladeRig',rifle);prop=empty('BladeProp',br);grip=empty('SwordGrip',br)
+  spine=mat('BladeCore',(.54,.61,.63),.29,.86,'steel');edge=mat('BladeEdge',(.75,.81,.84),.22,.92)
+  # Original, faceted brushed steel silhouette with distinct polished cutting bevels.
+  rows=[(.12,.055,.017),(.22,.063,.020),(.48,.059,.018),(.74,.053,.015),(.98,.037,.010),(1.15,.0008,.001)]
+  vs=[];uv=[]
+  for y,w,t in rows:
+   for i,(x,z) in enumerate([(-w,0),(-w*.72,-t*.75),(0,-t),(w*.72,-t*.75),(w,0),(w*.72,t*.75),(0,t),(-w*.72,t*.75)]):
+    vs.append((x,y,z));uv.append((i/8,(y-.12)/1.03))
+  fs=[]
+  for j in range(len(rows)-1):
+   for k in range(8):fs.append((j*8+k,j*8+(k+1)%8,(j+1)*8+(k+1)%8,(j+1)*8+k))
+  fs.extend([tuple(range(7,-1,-1)),tuple((len(rows)-1)*8+i for i in range(8))])
+  o=obj_mesh('Forged blade with edge bevels',vs,fs,uv,spine,prop);o.data.materials.append(edge)
+  for f in o.data.polygons:
+   f.use_smooth=False
+   if f.index<40 and f.index%8 in (0,3,4,7):f.material_index=1
+  # Fine shallow fuller and dark inlay, narrow polished ricasso.
+  for z in [-1,1]:
+   patch('Refined central inlay',[(0,.26,z*.020),(.009,.34,z*.020),(.006,.82,z*.014),(0,.91,z*.012),(-.006,.82,z*.014),(-.009,.34,z*.020)],.002,m['black'],prop,.001)
+  patch('Sculpted swept guard',[(-.15,.08,0),(-.18,.13,0),(-.15,.18,0),(-.075,.15,0),(0,.17,0),(.075,.15,0),(.15,.18,0),(.18,.13,0),(.15,.08,0),(.06,.10,0),(0,.07,0),(-.06,.10,0)],.052,m['black'],prop,.010)
+  patch('Guard bronze inset',[(-.13,.118,-.029),(-.075,.138,-.029),(0,.13,-.029),(.075,.138,-.029),(.13,.118,-.029),(.05,.109,-.029),(-.05,.109,-.029)],.006,m['bronze'],prop,.003)
+  loft('Wrapped ergonomic grip',[((0,-.21,0),.031,.030),((0,-.18,0),.038,.035),((0,-.10,0),.039,.035),((0,.04,0),.039,.035),((0,.105,0),.030,.030)],m['rubber'],prop,24,3,.08)
+  for i in range(7):
+   y=-.17+i*.038
+   path('Grip wrap seam',[(.033*cos(k*pi/12),y+.016*k/24,.033*sin(k*pi/12)) for k in range(25)],[.0026]*25,m['seam'],prop,6,detail=1,axis=(0,1,0))
+  loft('Pommel cap',[((0,-.26,0),.026,.026),((0,-.24,0),.043,.039),((0,-.20,0),.038,.034)],m['alloy'],prop,24,2,.01)
+  hand('Sword glove',(.035,-.02,.026),1,m,grip)
+  empty('RightWrist',grip,(.05,-.115,.044))
+  empty('Muzzle',prop,(0,1.15,0))
+  # Forearm geometry points along +Z from a cuff at the anatomical wrist.
+  def sleeve(name):
+   arm=empty(name,root)
+   loft(name+' cloth',[((0,0,0),.045,.043),((0,0,.065),.053,.052),((0,-.010,.22),.071,.068),((0,-.018,.40),.088,.083),((0,-.025,.60),.100,.096)],m['cloth'],arm,30,4,.095,seed=12)
+   loft(name+' cuff',[((0,0,-.012),.049,.047),((0,0,.012),.059,.057),((0,0,.056),.058,.056)],m['rubber'],arm,26,3,.025)
+   merge_meshes(name+'Mesh',[o for o in arm.children if o.type=='MESH'],parent=arm)
+  sleeve('RightForearm');sleeve('LeftForearm')
+  hand('Support glove',(0,0,0),-1,m,ls,grip='support');empty('LeftWrist',ls,(-.015,-.092,.018))
+
  else:
   long=kind=='precision';compact=kind=='compact'
   end=-1.58 if long else -1.22 if compact else -1.44
@@ -298,13 +328,17 @@ def weapon(kind):
   children=[o for o in parent.children if o.type=='MESH']
   merge_meshes(parent.name+'Mesh',children,parent=parent)
  if kind=='blade':
-  merge_meshes('BladeSculpt',[o for o in br.children if o.type=='MESH'],parent=br)
+  merge_meshes('BladeSculpt',[o for o in prop.children if o.type=='MESH'],parent=prop)
+  merge_meshes('SwordGlove',[o for o in grip.children if o.type=='MESH'],parent=grip)
  return root
 def export(name):
  p=OUT/(name+'.glb');bpy.ops.export_scene.gltf(filepath=str(p),export_format='GLB',export_yup=True,export_texcoords=True,export_normals=True,export_materials='EXPORT',export_animations=False,export_skins=True,export_apply=False)
  # store gzip-compressed GLB transport without duplicating the raw asset in deployed files
  raw=p.read_bytes();(OUT/(name+'.glb.gz')).write_bytes(gzip.compress(raw,compresslevel=9,mtime=0));p.unlink()
  print('ASSET',name,len(raw),len((OUT/(name+'.glb.gz')).read_bytes()),flush=True)
+import sys
+if '--blade-v17' in sys.argv:
+ weapon('blade');export('blade-v17');sys.exit(0)
 for f in (False,True):
  for lod in (False,True):
   character(f,lod);export(('lyra' if f else 'atlas')+('-lod' if lod else ''))

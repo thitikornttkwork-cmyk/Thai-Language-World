@@ -283,3 +283,23 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;-webki
  #app.sword-equipped .weapon-hud #ammoText{font-size:9px}
 }
 @media(orientation:landscape) and (max-height:600px){.weapon-hud{max-width:210px}}
+
+/* V17: mobile controls occupy two separate side lanes. The weapon status
+   stays beneath the grip in portrait, and never overlaps the utility buttons. */
+@media (orientation:portrait) and (max-width:800px){
+ #app .weapon-hud{right:var(--hudR);bottom:calc(var(--hudB) + 84px);max-width:calc(49vw - 12px);width:auto;gap:4px;padding:5px 5px 5px 7px;min-height:45px}
+ #app .weapon-hud>div:nth-child(2){flex:1;min-width:0;overflow:hidden}
+ #app .weapon-hud #weaponName{font-size:clamp(11px,3.2vw,15px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #app .weapon-hud #weaponType{display:none}
+ #app .weapon-hud #weaponGlyph{display:none}
+ #app .weapon-hud #ammoText{white-space:normal;font-size:10px;line-height:1.1;letter-spacing:0}
+ #app.sword-equipped .weapon-hud #ammoText{font-size:9px}
+ #app .weapon-hud #switchWeapon,#app .weapon-hud #reload{width:30px;height:32px;min-width:30px;flex:0 0 30px;font-size:19px}
+ #app #utilityDock{left:var(--hudL);bottom:calc(var(--hudB) + 84px);max-width:calc(49vw - 12px);width:max-content;gap:3px}
+ #app #utilityDock button{padding:6px 5px;min-height:35px;font-size:clamp(8px,2.3vw,10px)}
+ #app #joystick{width:80px;height:80px}
+ #app .touch-actions #fire{width:74px;height:74px}
+ #app .touch-actions #touchAim{width:44px;height:44px}
+}
+.model-preview-actions{flex-wrap:wrap}
+.model-preview-actions #previewMotion{flex:1 1 100%;min-height:34px;grid-column:1/-1;width:100%}

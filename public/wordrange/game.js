@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import {applySurface,glowTexture,dustTexture} from './materials-v10.js?v=15.1';
 import {WORDS} from './words.js';
 import {PACKS,packWords} from './packs.js';
-import {makeLiveWorld} from './live-world.js?v=18';
+import {makeLiveWorld} from './live-world.js?v=19';
 import {createLandscape,createMountainRange} from './landscape-v18.js';
 import {ARENA,arenaSegmentOpen} from './arena-layout.js';
 import {SoftwareRenderer} from './software.js?v=16';
@@ -20,9 +20,9 @@ let selectedPlay='practice',rankedRun=null,rankDeadline=0,rankBusy=false,rankCom
 const MAG_CAP=[30,5,30,0],RELOAD_MS=[1680,2100,1480,0];
 let localMagazines=MAG_CAP.slice(0,3),localReload=null,liveAmmoReceivedAt=0,magRig=null,supportRig=null,firePointer=null;
 const types=[
- {name:'AR-4',type:'POWER CARBINE',glyph:'◇',color:0xf7d193,body:0x4a514f,energy:0xffd28a,shot:'ar',kick:.095,cool:.18,curve:.10,zoom:34,optic:'2× OPTIC'},
- {name:'AW-7',type:'PRECISION RIFLE',glyph:'⊕',color:0xd2d9ac,body:0x6f8060,energy:0xffcc77,shot:'sniper',kick:.16,cool:.90,curve:.18,zoom:20,optic:'4× SCOPE'},
- {name:'G-36',type:'RAPID CARBINE',glyph:'△',color:0xaccad7,body:0x414a50,energy:0xffd09a,shot:'g36',kick:.046,cool:.115,curve:.10,zoom:34,optic:'2× OPTIC'},
+ {name:'LF-R01',type:'POWER CARBINE',glyph:'◇',color:0xf7d193,body:0x4a514f,energy:0xffd28a,shot:'ar',kick:.095,cool:.18,curve:.10,zoom:34,optic:'2× OPTIC'},
+ {name:'LF-P02',type:'PRECISION RIFLE',glyph:'⊕',color:0xd2d9ac,body:0x6f8060,energy:0xffcc77,shot:'sniper',kick:.16,cool:.90,curve:.18,zoom:20,optic:'4× SCOPE'},
+ {name:'LF-C03',type:'RAPID CARBINE',glyph:'△',color:0xaccad7,body:0x414a50,energy:0xffd09a,shot:'g36',kick:.046,cool:.115,curve:.10,zoom:34,optic:'2× OPTIC'},
  {name:'VANGUARD',type:'AEGIS BLADE',glyph:'⚔',color:0x9dddf5,energy:0xb6f9ff,shot:'sword',kick:0,cool:.48,curve:0,zoom:64,optic:'GUARD'}
 ];
 let fireHeld=false,utilityIndex=0,deflectUntil=0;const utilityKinds=['smoke','flash','burst'],utilityNames=['SMOKE','FLASH','BURST'],utilityIcons=['◉','✧','✹'];
@@ -77,7 +77,7 @@ const lightStrip=new T.MeshStandardMaterial({color:0xfbd99c,emissive:0xfccb79,em
 function sign(parent,txt,sub,x,y,z,w,h){
  let tex=texture(768,256,(g,W,H)=>{g.fillStyle='#172d28';g.fillRect(0,0,W,H);g.strokeStyle='#a1c491';g.lineWidth=8;g.strokeRect(8,8,W-16,H-16);g.textAlign='center';g.fillStyle='#dbe8ba';g.font='900 63px system-ui';g.fillText(txt,W/2,105);g.fillStyle='#a2bba7';g.font='600 26px system-ui';g.fillText(sub,W/2,161);g.fillStyle='#9fd197';for(let n=0;n<5;n++)g.fillRect(258+n*54,205,36,6)});let p=mesh(parent,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}),x,y,z);p.castShadow=false;return p
 }
-sign(scene,'WORDRANGE','ALPINE FIELD  /  ENGLISH ACADEMY',0,4.34,-26.75,6.3,1.78);
+sign(scene,'TTK LEXIFIELD','ALPINE FIELD  /  ENGLISH ACADEMY',0,4.34,-26.75,6.3,1.78);
 for(let s of [-1,1]){box(scene,s*10.0,1.80,-14,.18,3.6,.25,steel);box(scene,s*10.0,3.62,-14,.32,.18,.4,gold);box(scene,s*5.2,.18,1.25,.22,.06,.75,gold,false)}
 for(let s of [-1,1]){const hut=new T.Group();scene.add(hut);let x=s*12,z=-17;box(hut,x,1.48,z,2.3,2.95,3.3,woodLight);box(hut,x,3.03,z,2.7,.25,3.75,steel);box(hut,x,1.58,z+1.67,1.37,1.2,.07,black);box(hut,x,1.58,z+1.72,1.04,.89,.1,steelLight);box(hut,x,1.06,z+1.81,1.65,.13,.31,woodDark)}
 // Set dressing: crates, benches, track motors, range lights.
@@ -164,7 +164,7 @@ function targetTexture(label,index,lv,mode){return texture(1024,576,(g,w,h)=>{
  g.fillStyle='#f0d995';g.font='800 38px system-ui';g.textAlign='left';g.fillText('TARGET '+String(index+1).padStart(2,'0'),51,83);g.textAlign='right';g.fillText(lv,w-52,83);
  g.fillStyle='#608b6d';for(let i=0;i<7;i++)g.fillRect(55+i*35,120,22,7);
  g.textAlign='center';g.textBaseline='middle';let sz=176;g.font='900 '+sz+'px system-ui,sans-serif';while(g.measureText(label).width>w-120&&sz>36){sz-=3;g.font='900 '+sz+'px system-ui,sans-serif'}g.fillStyle='#fff7e5';g.fillText(label,w/2,h*.51);
- g.textBaseline='alphabetic';g.font='700 29px system-ui';g.fillStyle='#9ab6a0';g.fillText('WORDRANGE  /  '+(mode==='translate'?'THAI MEANING':'ENGLISH'),w/2,h-74);
+ g.textBaseline='alphabetic';g.font='700 29px system-ui';g.fillStyle='#9ab6a0';g.fillText('TTK LEXIFIELD  /  '+(mode==='translate'?'THAI MEANING':'ENGLISH'),w/2,h-74);
  g.strokeStyle='#a6d490';g.lineWidth=9;for(let x of [39,w-39]){g.beginPath();g.moveTo(x,155);g.lineTo(x,128);g.lineTo(x+(x<100?25:-25),128);g.stroke()}g.fillStyle='#a9da8b';for(let j=0;j<4;j++)g.fillRect(w/2-68+j*38,h-34,24,8)
 })}
 function disposeTarget(t){t.tex.dispose();t.face.material.dispose();t.ray.material.dispose();targetRoot.remove(t.group);t.hud.remove()}

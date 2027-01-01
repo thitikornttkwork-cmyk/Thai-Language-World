@@ -23,7 +23,7 @@ export function makeLiveWorld({software=false,scene,camera,terrain,sky,mountains
    box(arena,0,3.28,z,27.5,.16,.7,steel);
    for(let x=-12;x<=12;x+=4)box(arena,x,1.7,z+(z<0?.24:-.24),.35,3.4,.36,steel);
  }
- sign(arena,'ALPINE ARENA','WORDRANGE  /  LIVE MATCH',0,2.18,-24.37,6.5,1.4);
+ sign(arena,'ALPINE ARENA','TTK LEXIFIELD  /  LIVE MATCH',0,2.18,-24.37,6.5,1.4);
  // Landmark and durable colorful obstacle blocks.
  ARENA.blocks.forEach((b,i)=>{
    let material=i===0?panel:i%2?blue:sand;
